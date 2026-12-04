@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer]
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-04
+
+### Added
+- Images you paste or upload are shared with everyone in the project, guests included. Other people see them after the next sync, and they keep working offline once loaded.
+
+### Changed
+- Deleting a page forever also deletes its images. Removing or replacing an image deletes it from the shared store when nothing else on the page uses it.
+
 ## [1.2.0] — 2026-11-22
 
 ### Added

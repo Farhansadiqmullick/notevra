@@ -498,6 +498,21 @@ export interface BlobRow {
   createdAt: number;
 }
 
+/** An image whose bytes are known to be on the server (R2) at `<noteId>/<checksum>`. */
+export interface RemoteImageRow {
+  noteId: string;
+  checksum: string;
+  at: number;
+}
+
+/** A server-side image removal still to send: one image (`checksum`) or a whole page (`null`). */
+export interface ImagePurgeRow {
+  key: string;
+  noteId: string;
+  checksum: string | null;
+  at: number;
+}
+
 /* ---------- the database ---------- */
 
 export class ModernTodoDB extends Dexie {
@@ -518,6 +533,8 @@ export class ModernTodoDB extends Dexie {
   quarantine!: Table<QuarantineRow, string>;
   meta!: Table<MetaRow, string>;
   blobs!: Table<BlobRow, string>;
+  remote_images!: Table<RemoteImageRow, [string, string]>;
+  image_purges!: Table<ImagePurgeRow, string>;
 
   constructor() {
     super('modern_todo');
@@ -679,6 +696,13 @@ export class ModernTodoDB extends Dexie {
      */
     this.version(10).stores({
       quarantine: 'key, entity, at',
+    });
+
+    // v11 — shared images (design/issue-queue-2026-12.md #11); `type` lets the uploader find image blocks
+    this.version(11).stores({
+      blocks: 'id, noteId, parentBlock, position, updatedAt, dirty, type',
+      remote_images: '[noteId+checksum], noteId',
+      image_purges: 'key, noteId, at',
     });
   }
 }
