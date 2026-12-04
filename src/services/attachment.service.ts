@@ -9,6 +9,7 @@
 import { db, newId, type AttachmentRow } from '@/core/db/schema';
 import { processImageFile } from '@/core/media/imageClient';
 import { storage } from '@/core/media/storage';
+import { queueImageRemoval } from '@/core/media/imageSync';
 import { logger } from '@/core/logging/logger';
 
 const log = logger.scoped('attachment.service');
@@ -63,14 +64,39 @@ export const attachmentService = {
     };
   },
 
-  /**
-   * Drop this block's link to a stored image. The blob is garbage-collected only when no other
-   * attachment references that checksum (refcount by query — cheap at this scale).
-   */
+  /** Drop this block's link to an image; removes the bytes locally and on the server once nothing uses them. */
   async detach(blockId: string, checksum: string): Promise<void> {
     await db.attachments.where('blockId').equals(blockId).filter((a) => a.checksum === checksum).delete();
-    const stillUsed = await db.attachments.where('checksum').equals(checksum).count();
-    if (stillUsed === 0) await storage.delete(checksum);
-    log.debug('detach', { blockId, checksum, blobDeleted: stillUsed === 0 });
+
+    const block = await db.blocks.get(blockId);
+    if (block) {
+      // soft-deleted blocks count as users: undo or history can still bring them back
+      const usedInPage = await db.blocks
+        .where('noteId')
+        .equals(block.noteId)
+        .filter((b) => b.id !== blockId && b.props?.attachmentId === checksum)
+        .count();
+      const note = await db.notes.get(block.noteId);
+      if (!usedInPage && note && note.syncedVersion > 0) await queueImageRemoval(block.noteId, checksum);
+    }
+
+    const removed = await this.releaseBlobs([checksum]);
+    log.debug('detach', { blockId, checksum, blobDeleted: removed.length > 0 });
+  },
+
+  /** Delete the local bytes of any of these images that no block or profile picture still points at. */
+  async releaseBlobs(checksums: string[]): Promise<string[]> {
+    const unused = new Set(checksums);
+    if (!unused.size) return [];
+    // a full scan, but only on a remove or a delete-forever; props have no index
+    await db.blocks.each((b) => {
+      const cs = b.props?.attachmentId;
+      if (typeof cs === 'string') unused.delete(cs);
+    });
+    await db.profiles.each((p) => {
+      if (p.avatarChecksum) unused.delete(p.avatarChecksum);
+    });
+    for (const cs of unused) await storage.delete(cs);
+    return [...unused];
   },
 };

@@ -10,6 +10,8 @@ import { eventBus } from '@/core/events/eventBus';
 import { DbError } from '@/core/errors';
 import { logger } from '@/core/logging/logger';
 import { markLocalWrite } from '@/core/sync/dirty';
+import { queueImageRemoval } from '@/core/media/imageSync';
+import { attachmentService } from './attachment.service';
 import type { PageType } from '@/types/models';
 
 const log = logger.scoped('note.service');
@@ -166,8 +168,15 @@ export const noteService = {
     const existing = await db.notes.get(id);
     if (!existing) return;
     const version = existing.version + 1; // above the server's copy, so the purge wins outright
-    await db.transaction('rw', db.notes, db.blocks, db.tombstones, async () => {
+    const images = new Set<string>();
+    const tables = [db.notes, db.blocks, db.tombstones, db.attachments, db.image_purges];
+    await db.transaction('rw', tables, async () => {
+      await db.blocks.where('noteId').equals(id).each((b) => {
+        const cs = b.props?.attachmentId;
+        if (typeof cs === 'string') images.add(cs);
+      });
       await db.blocks.where('noteId').equals(id).delete();
+      await db.attachments.where('noteId').equals(id).delete();
       await db.notes.delete(id);
       await db.tombstones.put({
         id,
@@ -177,8 +186,11 @@ export const noteService = {
         dirty: 1,
         createdAt: Date.now(),
       });
+      // a page the server never had has no images there either
+      if (existing.syncedVersion > 0) await queueImageRemoval(id, null);
     });
+    await attachmentService.releaseBlobs([...images]);
     eventBus.emit('note.updated', { id });
-    log.debug('purgeNote', { id });
+    log.debug('purgeNote', { id, images: images.size });
   },
 };

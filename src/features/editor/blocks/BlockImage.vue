@@ -15,10 +15,11 @@ import Dropzone from '@/components/primitives/Dropzone.vue';
 import ImageUrlDialog from '@/features/dialogs/ImageUrlDialog.vue';
 import { blockService } from '@/services/block.service';
 import { attachmentService } from '@/services/attachment.service';
-import { useObjectUrl } from '@/composables/useObjectUrl';
+import { useImageSource } from '@/composables/useImageSource';
+import { useLiveQuery } from '@/composables/useLiveQuery';
 import { MAX_UPLOAD_BYTES, ImageProcessingError } from '@/core/media/imageProcessing';
 import { debounce } from '@/utils/debounce';
-import type { BlockRow } from '@/core/db/schema';
+import { db, type BlockRow } from '@/core/db/schema';
 
 const props = defineProps<{ block: BlockRow }>();
 
@@ -27,9 +28,16 @@ const remoteSrc = computed(() => props.block.props?.src as string | undefined);
 const attachmentId = computed(() => props.block.props?.attachmentId as string | undefined);
 const alt = computed(() => (props.block.props?.alt as string | undefined) ?? caption.value);
 
-// local (uploaded) image → object URL, revoked automatically
-const localUrl = useObjectUrl(toRef(() => attachmentId.value));
+// uploaded image → this device's copy, or downloaded from the shared store
+const { url: localUrl, state: imageState } = useImageSource(toRef(() => props.block.noteId), attachmentId);
 const shownSrc = computed(() => localUrl.value ?? remoteSrc.value);
+const waitingForImage = computed(() => !!attachmentId.value && (imageState.value === 'loading' || imageState.value === 'not-uploaded'));
+
+const onServer = useLiveQuery(
+  async () => (attachmentId.value ? !!(await db.remote_images.get([props.block.noteId, attachmentId.value])) : false),
+  false,
+  () => [props.block.noteId, attachmentId.value],
+);
 
 const showDialog = ref(false);
 const busy = ref(false);
@@ -56,13 +64,15 @@ async function onFiles(files: File[]) {
   }
 }
 
-function setUrl(payload: { src: string; width: number; height: number }) {
+async function setUrl(payload: { src: string; width: number; height: number }) {
   failed.value = false;
   error.value = '';
+  const cs = attachmentId.value;
   const next: Record<string, unknown> = { ...props.block.props, src: payload.src, width: payload.width, height: payload.height };
   delete next.attachmentId; // a remote link replaces any upload pointer
-  blockService.updateBlock(props.block.id, { props: next });
   showDialog.value = false;
+  await blockService.updateBlock(props.block.id, { props: next });
+  if (cs) await attachmentService.detach(props.block.id, cs); // the replaced upload is no longer used here
 }
 
 async function clearImage() {
@@ -85,12 +95,19 @@ async function clearImage() {
       <div class="frame">
         <img :src="shownSrc" :alt="alt" referrerpolicy="no-referrer" loading="lazy" @error="failed = true" />
         <div class="tools">
-          <span v-if="attachmentId" class="badge" title="Stored on this device as WebP">on-device</span>
+          <span v-if="attachmentId && !onServer" class="badge" title="Only on this device until it uploads">on-device</span>
           <button title="Replace with a URL" @click="showDialog = true">URL</button>
           <button title="Remove image" @click="clearImage">Remove</button>
         </div>
       </div>
     </template>
+
+    <!-- uploaded on another device, not here yet -->
+    <div v-else-if="waitingForImage" class="empty pending">
+      <div class="busy">
+        {{ imageState === 'loading' ? 'Loading image…' : 'This image hasn’t been uploaded yet by the person who added it.' }}
+      </div>
+    </div>
 
     <!-- empty / broken -->
     <template v-else>
@@ -139,6 +156,7 @@ async function clearImage() {
 .empty { border: 1px solid var(--border); border-radius: var(--r-item); padding: 14px; background: var(--surface-subtle); }
 .empty.broken { border-color: var(--warn-tint-border); }
 .busy { block-size: 120px; display: grid; place-items: center; font: 600 12px var(--font-ui); color: var(--ink-muted); }
+.pending .busy { text-align: center; padding-inline: 12px; }
 .or { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; font: 500 11.5px var(--font-ui); color: var(--ink-faint); }
 .link { border: none; background: none; cursor: pointer; font: 600 11.5px var(--font-ui); color: var(--accent); }
 .link:hover { text-decoration: underline; }

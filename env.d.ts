@@ -18,6 +18,8 @@ interface ImportMetaEnv {
   readonly VITE_SITE_URL?: string;
   // 'true' / 'false' forces Settings' sync diagnostics + developer tools on or off; unset = dev only
   readonly VITE_SYNC_DIAGNOSTICS?: string;
+  // image API base for local dev against `wrangler pages dev`, e.g. http://localhost:8788/api/images
+  readonly VITE_IMAGE_API_URL?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

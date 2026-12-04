@@ -44,5 +44,14 @@
 
   // Only consulted if this project grows Pages Functions (an API without leaving Cloudflare).
   // Harmless for a purely static build, and it pins runtime behaviour if that day comes.
-  "compatibility_date": "2026-08-23"
+  "compatibility_date": "2026-08-23",
+
+  // shared note images (functions/api/images); bucket name from .env.r2
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "notevra-images" }],
+
+  // the anon key comes from the existing Pages secret VITE_SUPABASE_ANON_KEY
+  "vars": {
+    "SUPABASE_URL": "https://xkarfcsghyfvvawmclkd.supabase.co",
+    "ALLOWED_ORIGINS": "tauri://localhost,http://tauri.localhost"
+  }
 }
