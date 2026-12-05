@@ -145,6 +145,8 @@ export function planBatch(pending: Pending[]): PlannedOp[] {
     if (entity === 'tombstone') {
       const tomb = row as TombstoneRow;
       const suffix = tomb.entity[0]!.toUpperCase() + tomb.entity.slice(1);
+      // a note tombstone is Delete forever: the server removes the page instead of trashing it
+      const verb = tomb.entity === 'note' ? 'Purge' : 'Delete';
       return {
         entity,
         row,
@@ -152,7 +154,7 @@ export function planBatch(pending: Pending[]): PlannedOp[] {
           id: `tombstone:${tomb.id}`,
           entity: tomb.entity,
           entityId: tomb.id,
-          type: `Delete${suffix}`,
+          type: `${verb}${suffix}`,
           payload: {},
           version: tomb.version,
           createdAt: tomb.createdAt,

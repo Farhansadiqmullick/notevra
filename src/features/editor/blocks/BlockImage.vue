@@ -18,6 +18,8 @@ import { attachmentService } from '@/services/attachment.service';
 import { useImageSource } from '@/composables/useImageSource';
 import { useLiveQuery } from '@/composables/useLiveQuery';
 import { MAX_UPLOAD_BYTES, ImageProcessingError } from '@/core/media/imageProcessing';
+import { imageLink } from '@/core/media/remoteImages';
+import { useNoticeStore } from '@/stores/notice.store';
 import { debounce } from '@/utils/debounce';
 import { db, type BlockRow } from '@/core/db/schema';
 
@@ -43,6 +45,28 @@ const showDialog = ref(false);
 const busy = ref(false);
 const error = ref('');
 const failed = ref(false);
+const linking = ref(false);
+const notices = useNoticeStore();
+
+async function copyLink() {
+  const cs = attachmentId.value;
+  if (!cs || linking.value) return;
+  linking.value = true;
+  try {
+    const link = await imageLink(props.block.noteId, cs);
+    if ('error' in link) {
+      notices.danger(link.error);
+      return;
+    }
+    await navigator.clipboard.writeText(link.url);
+    const days = Math.round((link.expiresAt - Date.now()) / 86_400_000);
+    notices.info(`Image link copied. Anyone with it can open this image for ${days} days.`);
+  } catch {
+    notices.danger('Couldn’t copy the image link.');
+  } finally {
+    linking.value = false;
+  }
+}
 
 const saveCaption = debounce((text: string) => {
   blockService.updateBlock(props.block.id, { props: { ...props.block.props, caption: text } });
@@ -96,6 +120,9 @@ async function clearImage() {
         <img :src="shownSrc" :alt="alt" referrerpolicy="no-referrer" loading="lazy" @error="failed = true" />
         <div class="tools">
           <span v-if="attachmentId && !onServer" class="badge" title="Only on this device until it uploads">on-device</span>
+          <button v-if="attachmentId && onServer" title="Copy a link that opens this image" :disabled="linking" @click="copyLink">
+            Copy link
+          </button>
           <button title="Replace with a URL" @click="showDialog = true">URL</button>
           <button title="Remove image" @click="clearImage">Remove</button>
         </div>

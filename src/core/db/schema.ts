@@ -477,6 +477,8 @@ export interface SyncLogRow {
   previousAccount?: string | null;
   // image only: the upload address this build used
   target?: string;
+  // image only: images not on the server or this device, waiting for the device that has them
+  waiting?: number;
   ok: boolean;
   /** the server's reason, quoted rather than summarised */
   error?: string;

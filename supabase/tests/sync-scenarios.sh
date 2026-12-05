@@ -480,6 +480,58 @@ OUT=$(rpc_as "$TOK4" sync_push "{\"device\":\"guest-laptop\",\"ops\":[{\"id\":\"
 is "a guest cannot move a page into a project they only read" "rejected" "$(echo "$OUT" | status 0)"
 is "and it stays in their own space" "$GWS" "$(ws_of "$GN" "$TOK4")"
 
+# ---------------------------------------------------------------------------
+# Migration 0021: Delete forever (PurgeNote) removes the page, its blocks and their history.
+echo "delete forever removes the page everywhere, not just on one device"
+
+rows_of () { curl -s "$API/rest/v1/$1" -H "apikey: $ANON" -H "Authorization: Bearer $TOK" </dev/null \
+  | python3 -c "import sys,json;print(len(json.load(sys.stdin)))"; }
+
+PN=$(uuid); PB=$(uuid)
+rpc sync_push "{\"device\":\"browser-a\",\"ops\":[
+  {\"id\":\"p1\",\"entity\":\"note\",\"entityId\":\"$PN\",\"type\":\"CreateNote\",\"version\":1,\"payload\":{\"workspace_id\":\"$WS\",\"title\":\"Salary review\",\"type\":\"single\"}},
+  {\"id\":\"p2\",\"entity\":\"block\",\"entityId\":\"$PB\",\"type\":\"CreateBlock\",\"version\":1,\"payload\":{\"note_id\":\"$PN\",\"type\":\"paragraph\",\"text\":\"Secret figures\",\"position\":1}}]}" </dev/null > /dev/null
+rpc sync_push "{\"device\":\"browser-a\",\"ops\":[{\"id\":\"p3\",\"entity\":\"note\",\"entityId\":\"$PN\",\"type\":\"DeleteNote\",\"version\":2,\"payload\":{}}]}" </dev/null > /dev/null
+
+OUT=$(rpc_as "$TOK2" sync_push "{\"device\":\"maya-laptop\",\"ops\":[{\"id\":\"p4\",\"entity\":\"note\",\"entityId\":\"$PN\",\"type\":\"PurgeNote\",\"version\":3,\"payload\":{}}]}")
+is "a member cannot delete a page forever" "rejected" "$(echo "$OUT" | status 0)"
+OUT=$(rpc_as "$TOK4" sync_push "{\"device\":\"guest-laptop\",\"ops\":[{\"id\":\"p5\",\"entity\":\"note\",\"entityId\":\"$PN\",\"type\":\"PurgeNote\",\"version\":3,\"payload\":{}}]}")
+is "nor can a guest" "rejected" "$(echo "$OUT" | status 0)"
+is "and the page's history is untouched by the refusals" "True" \
+   "$(rpc_as "$TOK2" sync_pull '{"device":"maya-laptop","cursor_seq":0}' \
+      | python3 -c "import sys,json;print(any('Secret figures' in json.dumps(o.get('payload') or {}) for o in json.load(sys.stdin)['ops']))")"
+
+OUT=$(rpc sync_push "{\"device\":\"browser-a\",\"ops\":[{\"id\":\"p6\",\"entity\":\"note\",\"entityId\":\"$PN\",\"type\":\"PurgeNote\",\"version\":3,\"payload\":{}}]}")
+is "an admin can delete a page forever" "ack" "$(echo "$OUT" | status 0)"
+is "the page row is gone from the server" "0" "$(rows_of "notes?select=id&id=eq.$PN")"
+is "and so are its blocks" "0" "$(rows_of "blocks?select=id&id=eq.$PB")"
+
+P_PULL=$(rpc_as "$TOK2" sync_pull '{"device":"maya-laptop","cursor_seq":0}')
+is "the member's device receives the purge" "1" \
+   "$(echo "$P_PULL" | count_ops "o['entityId']=='$PN' and o['type']=='PurgeNote'")"
+is "and nothing of the page's history is left to pull" "0" \
+   "$(echo "$P_PULL" | count_ops "o['entityId'] in ('$PB',) or (o['entityId']=='$PN' and o['type']!='PurgeNote') or 'Secret figures' in json.dumps(o.get('payload') or {})")"
+is "a second device of the admin receives it too" "1" \
+   "$(rpc sync_pull '{"device":"browser-b","cursor_seq":0}' | count_ops "o['entityId']=='$PN' and o['type']=='PurgeNote'")"
+is "the image service can see the purge (members only)" "1" "$(rows_of "sync_ops?select=seq&entity=eq.note&entity_id=eq.$PN&type=eq.PurgeNote")"
+is "a stranger cannot" "0" \
+   "$(curl -s "$API/rest/v1/sync_ops?select=seq&entity=eq.note&entity_id=eq.$PN&type=eq.PurgeNote" -H "apikey: $ANON" -H "Authorization: Bearer $TOK3" </dev/null \
+      | python3 -c "import sys,json;print(len(json.load(sys.stdin)))")"
+
+OUT=$(rpc sync_push "{\"device\":\"browser-b\",\"ops\":[{\"id\":\"p7\",\"entity\":\"note\",\"entityId\":\"$PN\",\"type\":\"PurgeNote\",\"version\":3,\"payload\":{}}]}")
+is "purging it again is answered 'no such row', which the client settles" "True" \
+   "$(echo "$OUT" | python3 -c "import sys,json;print('no longer exists' in (json.load(sys.stdin)[0].get('reason') or ''))")"
+
+PN2=$(uuid)
+rpc sync_push "{\"device\":\"browser-a\",\"ops\":[{\"id\":\"p8\",\"entity\":\"note\",\"entityId\":\"$PN2\",\"type\":\"CreateNote\",\"version\":1,\"payload\":{\"workspace_id\":\"$OUTSIDE\",\"title\":\"Diary\",\"type\":\"single\"}}]}" </dev/null > /dev/null
+OUT=$(rpc sync_push "{\"device\":\"browser-a\",\"ops\":[{\"id\":\"p9\",\"entity\":\"note\",\"entityId\":\"$PN2\",\"type\":\"PurgeNote\",\"version\":2,\"payload\":{}}]}")
+is "the owner can delete a live page in their own space forever" "ack" "$(echo "$OUT" | status 0)"
+is "and it is gone" "0" "$(rows_of "notes?select=id&id=eq.$PN2")"
+
+OUT=$(rpc_as "$TOK2" forget_note_ops "{\"n\":\"$NOTE\"}")
+is "a member cannot clear a page's history directly" "True" \
+   "$(rpc_as "$TOK2" sync_pull '{"device":"maya-phone","cursor_seq":0}' | count_ops "o['entityId']=='$NOTE'" | python3 -c "import sys;print(int(sys.stdin.read())>0)")"
+
 echo ""
 printf '%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1

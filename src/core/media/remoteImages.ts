@@ -38,17 +38,40 @@ async function call(method: string, path: string, body?: Blob, problems?: string
   const token = await accessToken();
   if (!token) return null;
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-  if (body) headers['Content-Type'] = 'image/webp';
+  // the server trusts the bytes, not this header; it is sent for the log and the proxies
+  if (body) headers['Content-Type'] = body.type || 'application/octet-stream';
   const url = `${imageApiBase()}/${path}`;
   try {
     const res = await fetch(url, { method, headers, body });
-    if (!res.ok) problems?.push(`${method} ${url} → ${res.status}`);
+    if (!res.ok) problems?.push(`${method} ${url} → ${res.status}${await serverReason(res)}`);
     return res;
   } catch (e) {
     log.warn(`${method} ${path} failed to send`, e);
     problems?.push(`${method} ${url} failed to send: ${e instanceof Error ? e.message : String(e)}`);
     return null;
   }
+}
+
+// the server's own words, e.g. " Only WebP, PNG, … images are stored."
+async function serverReason(res: Response): Promise<string> {
+  const body = (await res.clone().json().catch(() => null)) as { message?: unknown } | null;
+  return typeof body?.message === 'string' ? ` ${body.message}` : '';
+}
+
+export type ImageLink = { url: string; expiresAt: number } | { error: string };
+
+// a signed link anyone can open until it expires; only a member of the page can make one
+export async function imageLink(noteId: string, checksum: string): Promise<ImageLink> {
+  const problems: string[] = [];
+  const res = await call('POST', `${noteId}/${checksum}`, undefined, problems);
+  if (!res) return { error: problems[0] ?? 'Sign in to share image links.' };
+  if (!res.ok) {
+    log.warn('image link refused', { noteId, checksum, status: res.status });
+    return { error: (await serverReason(res)).trim() || `The server answered ${res.status}.` };
+  }
+  const body = (await res.json()) as { url: string; expiresAt: number };
+  log.info('image link made', { noteId, checksum, expiresAt: body.expiresAt });
+  return body;
 }
 
 export async function uploadImage(noteId: string, checksum: string, problems?: string[]): Promise<RemoteResult> {
@@ -60,8 +83,12 @@ export async function uploadImage(noteId: string, checksum: string, problems?: s
   const res = await call('PUT', `${noteId}/${checksum}`, row.blob, problems);
   if (!res) return 'retry';
   const result = resultOf(res.status);
-  if (result === 'ok') await db.remote_images.put({ noteId, checksum, at: Date.now() });
-  else log.warn('upload not accepted', { noteId, checksum, status: res.status });
+  if (result === 'ok') {
+    await db.remote_images.put({ noteId, checksum, at: Date.now() });
+    log.info('image uploaded', { noteId, checksum, type: row.blob.type, bytes: row.blob.size });
+  } else {
+    log.warn('upload not accepted', { noteId, checksum, status: res.status, type: row.blob.type, bytes: row.blob.size });
+  }
   return result;
 }
 

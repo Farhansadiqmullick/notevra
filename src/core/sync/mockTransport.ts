@@ -75,7 +75,8 @@ export class MockTransport implements SyncTransport {
        * real one is worse than no test server.
        */
       const undelete = op.type.startsWith('Restore');
-      if (gone && !op.type.startsWith('Delete') && !undelete) {
+      const removes = op.type.startsWith('Delete') || op.type.startsWith('Purge');
+      if (gone && !removes && !undelete) {
         return { id: op.id, status: 'deleted' as const, serverVersion: gone.version, deletedAt: gone.at };
       }
       const conflict = this.conflicts.get(op.entityId);
@@ -94,7 +95,7 @@ export class MockTransport implements SyncTransport {
       this.versions.set(op.entityId, op.version);
       // an accepted undelete brings the row back, so it must stop reporting as deleted
       if (undelete) this.deleted.delete(op.entityId);
-      if (op.type.startsWith('Delete')) this.deleted.set(op.entityId, { version: op.version, at: op.createdAt });
+      if (removes) this.deleted.set(op.entityId, { version: op.version, at: op.createdAt });
       return { id: op.id, status: 'ack' as const, version: op.version };
     });
 

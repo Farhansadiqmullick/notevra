@@ -23,6 +23,7 @@ import { msUntilHeldDeletes, pushChunk, pushReport, resolveConflict as resolveSt
 import { blocking as quarantineBlocking } from './quarantine';
 import { record } from './syncLog';
 import { pickContent } from './reconciler';
+import { attachmentService } from '@/services/attachment.service';
 import type { ConflictKeep, Operation, ResolveOptions, SyncTransport } from './types';
 
 const log = logger.scoped('sync');
@@ -647,6 +648,33 @@ export class SyncEngine {
     return { applied, ok: true, cursor };
   }
 
+  // Delete forever from another device: the page leaves outright, not to the Trash
+  private async applyPurge(noteId: string): Promise<boolean> {
+    if (!(await db.notes.get(noteId))) return false;
+    const images = new Set<string>();
+    const tables = [db.notes, db.blocks, db.attachments, db.remote_images, db.image_purges, db.push_state, db.conflicts];
+    await db.transaction('rw', tables, async () => {
+      const blocks = await db.blocks.where('noteId').equals(noteId).toArray();
+      for (const b of blocks) {
+        const cs = b.props?.attachmentId;
+        if (typeof cs === 'string') images.add(cs);
+      }
+      const blockIds = blocks.map((b) => b.id);
+      await db.blocks.bulkDelete(blockIds);
+      await db.attachments.where('noteId').equals(noteId).delete();
+      // the purging device clears the shared copies; nothing is left here to upload or remove
+      await db.remote_images.where('noteId').equals(noteId).delete();
+      await db.image_purges.where('noteId').equals(noteId).delete();
+      await db.push_state.bulkDelete([`note:${noteId}`, ...blockIds.map((id) => `block:${id}`)]);
+      await db.conflicts.where('entityId').anyOf([noteId, ...blockIds]).delete();
+      await db.notes.delete(noteId);
+    });
+    await attachmentService.releaseBlobs([...images]);
+    eventBus.emit('note.updated', { id: noteId });
+    log.debug('purged by another device', { noteId, images: images.size });
+    return true;
+  }
+
   /**
    * Apply one remote operation. Last-writer-wins by VERSION, not by clock: a remote operation older
    * than what we hold is dropped, because device clocks disagree and versions don't.
@@ -668,6 +696,8 @@ export class SyncEngine {
     const table =
       op.entity === 'note' ? db.notes : op.entity === 'block' ? db.blocks : op.entity === 'workspace' ? db.workspaces : null;
     if (!table) return false;
+    // before the version check: a purge wins over any local edit, since the server copy is gone
+    if (op.type === 'PurgeNote') return this.applyPurge(op.entityId);
 
     const existing = (await table.get(op.entityId)) as BlockRow | NoteRow | undefined;
     if (existing && existing.version >= op.version) return false;

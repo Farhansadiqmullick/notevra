@@ -41,7 +41,8 @@ export async function undoRefusedChanges(): Promise<UndoResult> {
       continue;
     }
     const op = data?.[0];
-    if (!op) {
+    // a purged page's last op is the purge itself: there is no server copy to go back to
+    if (!op || String(op.type).startsWith('Purge')) {
       result.notOnServer++;
       continue;
     }

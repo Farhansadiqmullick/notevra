@@ -11,7 +11,7 @@ vi.mock('@/core/sync/syncLog', () => ({ record: recordMock }));
 import { db, type BlockRow, type NoteRow } from '@/core/db/schema';
 import { sha256Hex } from '@/core/media/imageProcessing';
 import { storage } from '@/core/media/storage';
-import { downloadImage, imageApiBase, LIVE_SITE, resultOf, uploadImage } from './remoteImages';
+import { downloadImage, imageApiBase, imageLink, LIVE_SITE, resultOf, uploadImage } from './remoteImages';
 import { pendingUploads, queueImageRemoval, syncImagesOnce } from './imageSync';
 
 const CS_A = 'a'.repeat(64);
@@ -98,9 +98,16 @@ describe('pendingUploads', () => {
       image('b5', 'trashed', CS_A),
       { ...image('b6', 'n1', CS_B), type: 'paragraph' },
     ]);
+    await storage.put(webp('a'), { checksum: CS_A });
     expect(await pendingUploads()).toEqual([{ noteId: 'n1', checksum: CS_A }]);
 
     await db.remote_images.put({ noteId: 'n1', checksum: CS_A, at: 1 });
+    expect(await pendingUploads()).toEqual([]);
+  });
+
+  it('leaves an image whose bytes are not on this device to the device that has them', async () => {
+    await db.notes.put(note('n1'));
+    await db.blocks.put(image('b1', 'n1', CS_A));
     expect(await pendingUploads()).toEqual([]);
   });
 });
@@ -133,6 +140,39 @@ describe('uploadImage', () => {
   it('a missing local copy sends nothing', async () => {
     expect(await uploadImage('n1', CS_A)).toBe('missing');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends the image as the type it really is, PNG from the Mac app included', async () => {
+    await storage.put(new Blob(['png-bytes'], { type: 'image/png' }), { checksum: CS_A });
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 201 }));
+    expect(await uploadImage('n1', CS_A)).toBe('ok');
+    expect(fetchMock.mock.calls[0][1].headers['Content-Type']).toBe('image/png');
+  });
+
+  it('quotes the server’s reason when it refuses', async () => {
+    await storage.put(webp('x'), { checksum: CS_A });
+    const problems: string[] = [];
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Image is over 5 MB.' }), { status: 413 }));
+    expect(await uploadImage('n1', CS_A, problems)).toBe('denied');
+    expect(problems).toEqual([`PUT /api/images/n1/${CS_A} → 413 Image is over 5 MB.`]);
+  });
+});
+
+describe('imageLink', () => {
+  it('asks the server for a signed link', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ url: 'https://x/api/images/n1/a?exp=1&sig=2', expiresAt: 5 }), { status: 201 }),
+    );
+    expect(await imageLink('n1', CS_A)).toEqual({ url: 'https://x/api/images/n1/a?exp=1&sig=2', expiresAt: 5 });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`/api/images/n1/${CS_A}`);
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('Bearer token-1');
+  });
+
+  it('passes on why a link was refused', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ message: 'No access to this page.' }), { status: 403 }));
+    expect(await imageLink('n1', CS_A)).toEqual({ error: 'No access to this page.' });
   });
 });
 
@@ -213,5 +253,39 @@ describe('syncImagesOnce', () => {
   it('writes nothing to the sync log when there was nothing to upload', async () => {
     await syncImagesOnce();
     expect(recordMock).not.toHaveBeenCalled();
+  });
+
+  it('logs every distinct problem of a round, so one cannot hide another', async () => {
+    await db.notes.put(note('n1'));
+    await db.blocks.bulkPut([image('b1', 'n1', CS_A), image('b2', 'n1', CS_B)]);
+    await storage.put(new Blob(['a'], { type: 'image/png' }), { checksum: CS_A });
+    await storage.put(webp('b'), { checksum: CS_B });
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Only WebP images are stored.' }), { status: 415 }))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }));
+    await syncImagesOnce();
+
+    expect(recordMock.mock.calls[0][0]).toMatchObject({
+      sent: 2, acked: 0, rejected: 1, ok: false,
+      error: `PUT /api/images/n1/${CS_A} → 415 Only WebP images are stored. · PUT /api/images/n1/${CS_B} → 500`,
+    });
+  });
+
+  // last: it leaves the waiting count back at zero for whatever runs after
+  it('counts images waiting for another device, and logs only when that count changes', async () => {
+    // a page no earlier test touched: refusals are remembered for the session
+    await db.notes.put(note('n-waiting'));
+    await db.blocks.put(image('b1', 'n-waiting', CS_A));
+
+    await syncImagesOnce();
+    await syncImagesOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(recordMock).toHaveBeenCalledTimes(1);
+    expect(recordMock.mock.calls[0][0]).toMatchObject({ kind: 'image', sent: 0, waiting: 1, ok: true });
+
+    await db.blocks.clear();
+    await syncImagesOnce();
+    expect(recordMock).toHaveBeenCalledTimes(2);
+    expect(recordMock.mock.calls[1][0]).toMatchObject({ waiting: 0 });
   });
 });

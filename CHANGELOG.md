@@ -5,6 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer]
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-05
+
+### Added
+- **Copy link** on an uploaded image: a link anyone can open for 7 days. Changing any part of the link stops it working, and only people in the project can make one.
+
+### Fixed
+- Images added in the Mac app now upload. The app saves them as PNG, and the server used to accept only WebP. It now takes WebP, PNG, JPEG, GIF and AVIF.
+- Delete forever removes the page from the server and from every device, not just the Trash, and its images leave the shared store too.
+
+### Changed
+- The sync log lists every problem an image upload hit, with the server's own reason, and counts images waiting for another device to upload them.
+
 ## [1.3.1] — 2026-12-05
 
 ### Fixed
