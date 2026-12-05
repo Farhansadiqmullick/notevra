@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer]
 
 ## [Unreleased]
 
+## [1.3.1] — 2026-12-05
+
+### Fixed
+- Images pasted or uploaded in the Mac and Windows apps now reach everyone in the project. Before, they stayed on the device that added them.
+
 ## [1.3.0] — 2026-12-04
 
 ### Added

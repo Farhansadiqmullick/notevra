@@ -47,6 +47,10 @@ export function entryText(e: SyncLogRow): string {
       .join(', ');
     return `now ${short(e.account)} (was ${short(e.previousAccount)})${moved ? ` — re-marked ${moved}` : ''}`;
   }
+  if (e.kind === 'image') {
+    const done = `${e.acked ?? 0} of ${e.sent ?? 0} images uploaded${e.rejected ? `, ${e.rejected} refused` : ''}`;
+    return `${done} · ${e.target ?? '?'}${e.ok ? '' : ` — ${e.error ?? 'no reason given'}`}`;
+  }
   if (e.kind === 'pull') {
     if (!e.ok) return `failed — ${e.error ?? 'no reason given'}`;
     const moved = e.cursorBefore !== e.cursorAfter ? ` · cursor ${e.cursorBefore} → ${e.cursorAfter}` : '';

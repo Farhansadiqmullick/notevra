@@ -10,12 +10,14 @@ const log = logger.scoped('remote-images');
 // ok: done · missing: nothing there · denied: no permission · retry: try again next round
 export type RemoteResult = 'ok' | 'missing' | 'denied' | 'retry';
 
+// must match connect-src in src-tauri/tauri.conf.json, or the desktop app blocks the request
+export const LIVE_SITE = 'https://blocnote.farhanmullick.trade';
+
 export function imageApiBase(): string {
   const override = import.meta.env.VITE_IMAGE_API_URL?.trim().replace(/\/+$/, '');
   if (override) return override;
   // the desktop app isn't served from the site, so it needs the full address
-  const site = import.meta.env.VITE_SITE_URL?.trim().replace(/\/+$/, '');
-  return isDesktopApp() && site ? `${site}/api/images` : '/api/images';
+  return isDesktopApp() ? `${LIVE_SITE}/api/images` : '/api/images';
 }
 
 export async function accessToken(): Promise<string | null> {
@@ -31,23 +33,31 @@ export function resultOf(status: number): RemoteResult {
   return 'retry'; // includes 401 (token expired) and 409 (page not deleted on the server yet)
 }
 
-async function call(method: string, path: string, body?: Blob): Promise<Response | null> {
+// problems collects a readable reason for each request that didn't succeed
+async function call(method: string, path: string, body?: Blob, problems?: string[]): Promise<Response | null> {
   const token = await accessToken();
   if (!token) return null;
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
   if (body) headers['Content-Type'] = 'image/webp';
+  const url = `${imageApiBase()}/${path}`;
   try {
-    return await fetch(`${imageApiBase()}/${path}`, { method, headers, body });
+    const res = await fetch(url, { method, headers, body });
+    if (!res.ok) problems?.push(`${method} ${url} → ${res.status}`);
+    return res;
   } catch (e) {
     log.warn(`${method} ${path} failed to send`, e);
+    problems?.push(`${method} ${url} failed to send: ${e instanceof Error ? e.message : String(e)}`);
     return null;
   }
 }
 
-export async function uploadImage(noteId: string, checksum: string): Promise<RemoteResult> {
+export async function uploadImage(noteId: string, checksum: string, problems?: string[]): Promise<RemoteResult> {
   const row = await storage.get(checksum);
-  if (!row) return 'missing';
-  const res = await call('PUT', `${noteId}/${checksum}`, row.blob);
+  if (!row) {
+    problems?.push(`no local copy of ${noteId}/${checksum}`);
+    return 'missing';
+  }
+  const res = await call('PUT', `${noteId}/${checksum}`, row.blob, problems);
   if (!res) return 'retry';
   const result = resultOf(res.status);
   if (result === 'ok') await db.remote_images.put({ noteId, checksum, at: Date.now() });
