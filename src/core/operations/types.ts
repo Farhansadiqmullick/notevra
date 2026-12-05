@@ -15,6 +15,8 @@ export type OperationType =
   | 'CreateNote'
   | 'UpdateNote'
   | 'DeleteNote'
+  // Delete forever: the server removes the page, its blocks and their history
+  | 'PurgeNote'
   /**
    * A workspace is created by the seed, not by a user action, so nothing enqueued this until the
    * backfill existed (core/sync/backfill.ts). It has to: every note's foreign key walks up to a

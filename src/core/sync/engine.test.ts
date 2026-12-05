@@ -8,6 +8,7 @@ import { db, newId } from '@/core/db/schema';
 import type { BlockRow } from '@/core/db/schema';
 import { makeQueueRow } from '@/core/operations/types';
 import { blockService } from '@/services/block.service';
+import { storage } from '@/core/media/storage';
 import { SyncEngine } from './engine';
 import { MockTransport } from './mockTransport';
 import { __setOnline } from './online';
@@ -634,6 +635,53 @@ describe('pull', () => {
     await engine.pull();
 
     expect((await db.blocks.get('block-d'))!.deletedAt).toBe(6_000);
+  });
+
+  it('a remote Delete forever removes the page, its blocks and unshared images, even over a newer local edit', async () => {
+    await Promise.all([db.blobs.clear(), db.remote_images.clear(), db.push_state.clear(), db.conflicts.clear()]);
+    const t = new MockTransport();
+    const engine = engineFor(t);
+    const only = 'a'.repeat(64);
+    const shared = 'b'.repeat(64);
+    const block = (id: string, noteId: string, props = {}): BlockRow => ({
+      id, noteId, parentBlock: null, position: 0, type: 'image', text: '', checked: 0, props,
+      deletedAt: null, updatedAt: 1, version: 1, syncedVersion: 1, dirty: 0,
+    });
+    await db.notes.bulkAdd([
+      { id: NOTE, workspaceId: 'ws', title: 'Doomed', type: 'single', archived: 0, favorite: 0, deletedAt: 5,
+        updatedAt: 9, version: 9, syncedVersion: 2, dirty: 1 },
+      { id: 'note-kept', workspaceId: 'ws', title: 'Kept', type: 'single', archived: 0, favorite: 0, deletedAt: null,
+        updatedAt: 1, version: 1, syncedVersion: 1, dirty: 0 },
+    ]);
+    await db.blocks.bulkAdd([
+      block('img-only', NOTE, { attachmentId: only }),
+      block('img-shared', NOTE, { attachmentId: shared }),
+      block('img-elsewhere', 'note-kept', { attachmentId: shared }),
+    ]);
+    await storage.put(new Blob(['x'], { type: 'image/webp' }), { checksum: only });
+    await storage.put(new Blob(['y'], { type: 'image/webp' }), { checksum: shared });
+    await db.remote_images.put({ noteId: NOTE, checksum: only, at: 1 });
+    await db.push_state.put({ id: 'block:img-only', entity: 'block', entityId: 'img-only', attempts: 2, lastAttemptAt: 1, nextAttemptAt: 2, lastError: 'x' });
+    t.seedRemote({ id: 'op-purge', entity: 'note', entityId: NOTE, type: 'PurgeNote', payload: {}, version: 3, createdAt: 7_000 });
+
+    expect((await engine.pull()).applied).toBe(1);
+
+    expect(await db.notes.get(NOTE), 'gone, not in the Trash').toBeUndefined();
+    expect(await db.blocks.where('noteId').equals(NOTE).count()).toBe(0);
+    expect(await db.remote_images.count()).toBe(0);
+    expect(await db.push_state.count()).toBe(0);
+    expect(await storage.get(only)).toBeUndefined();
+    expect(await storage.get(shared), 'still shown on another page').toBeTruthy();
+    expect(await db.notes.get('note-kept')).toBeTruthy();
+  });
+
+  it('a remote Delete forever for a page this device never had changes nothing', async () => {
+    const t = new MockTransport();
+    const engine = engineFor(t);
+    t.seedRemote({ id: 'op-purge', entity: 'note', entityId: 'never-seen', type: 'PurgeNote', payload: {}, version: 3, createdAt: 7_000 });
+
+    expect((await engine.pull()).applied).toBe(0);
+    expect(await db.notes.count()).toBe(0);
   });
 });
 

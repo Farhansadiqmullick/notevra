@@ -116,10 +116,10 @@ describe('planning a batch', () => {
     expect(planned!.op.version).toBe(1);
   });
 
-  it('turns a tombstone into a delete of the entity it stands for', () => {
+  it('turns a note tombstone into a purge of the page it stands for', () => {
     const [planned] = planBatch(pending('tombstone', tombstone({ entity: 'note', id: 'note-9' })));
 
-    expect(planned!.op.type).toBe('DeleteNote');
+    expect(planned!.op.type).toBe('PurgeNote');
     expect(planned!.op.entity).toBe('note');
     expect(planned!.op.entityId).toBe('note-9');
     expect(planned!.op.payload, 'a purge carries no content — there is none left').toEqual({});
