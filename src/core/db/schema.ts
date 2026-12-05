@@ -456,7 +456,7 @@ export interface QuarantineRow {
 export interface SyncLogRow {
   id?: number;
   ts: number;
-  kind: 'push' | 'pull' | 'account';
+  kind: 'push' | 'pull' | 'account' | 'image';
   /** the account this database believed it belonged to at the time — `meta['sync.account']` */
   account: string | null;
   device: string;
@@ -475,6 +475,8 @@ export interface SyncLogRow {
   /** account switch: who this database belonged to before. "Before what?" is the first question asked
    *  about a device that has stopped syncing, and it has no other home in this row. */
   previousAccount?: string | null;
+  // image only: the upload address this build used
+  target?: string;
   ok: boolean;
   /** the server's reason, quoted rather than summarised */
   error?: string;

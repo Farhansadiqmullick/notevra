@@ -5,10 +5,13 @@ vi.mock('@/core/auth/supabase', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 'token-1' } } }) } },
 }));
 
+const { recordMock } = vi.hoisted(() => ({ recordMock: vi.fn() }));
+vi.mock('@/core/sync/syncLog', () => ({ record: recordMock }));
+
 import { db, type BlockRow, type NoteRow } from '@/core/db/schema';
 import { sha256Hex } from '@/core/media/imageProcessing';
 import { storage } from '@/core/media/storage';
-import { downloadImage, resultOf, uploadImage } from './remoteImages';
+import { downloadImage, imageApiBase, LIVE_SITE, resultOf, uploadImage } from './remoteImages';
 import { pendingUploads, queueImageRemoval, syncImagesOnce } from './imageSync';
 
 const CS_A = 'a'.repeat(64);
@@ -37,11 +40,35 @@ beforeEach(async () => {
     db.notes.clear(), db.blocks.clear(), db.blobs.clear(), db.tombstones.clear(),
     db.remote_images.clear(), db.image_purges.clear(),
   ]);
+  recordMock.mockClear();
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
+  // .env.local may point at a local image function; these tests expect the default
+  vi.stubEnv('VITE_IMAGE_API_URL', '');
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe('imageApiBase', () => {
+  it('the website uses its own address', () => {
+    expect(imageApiBase()).toBe('/api/images');
+  });
+
+  it('the desktop app always uses the live site, whatever VITE_SITE_URL says', () => {
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: {} });
+    vi.stubEnv('VITE_SITE_URL', 'https://somewhere-else.example');
+    expect(imageApiBase()).toBe(`${LIVE_SITE}/api/images`);
+  });
+
+  it('an override wins everywhere', () => {
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: {} });
+    vi.stubEnv('VITE_IMAGE_API_URL', 'http://localhost:8788/api/images/');
+    expect(imageApiBase()).toBe('http://localhost:8788/api/images');
+  });
+});
 
 describe('resultOf', () => {
   it('maps server answers to what the client does next', () => {
@@ -164,5 +191,27 @@ describe('syncImagesOnce', () => {
     await syncImagesOnce();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(await pendingUploads()).toEqual([]);
+  });
+
+  it('writes each upload round to the sync log, with the address and the reason it failed', async () => {
+    await db.notes.put(note('n1'));
+    await db.blocks.bulkPut([image('b1', 'n1', CS_A), image('b2', 'n1', CS_B)]);
+    await storage.put(webp('a'), { checksum: CS_A });
+    await storage.put(webp('b'), { checksum: CS_B });
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 201 }))
+      .mockRejectedValueOnce(new TypeError('Load failed'));
+    await syncImagesOnce();
+
+    expect(recordMock).toHaveBeenCalledTimes(1);
+    expect(recordMock.mock.calls[0][0]).toMatchObject({
+      kind: 'image', target: '/api/images', sent: 2, acked: 1, rejected: 0, ok: false,
+      error: `PUT /api/images/n1/${CS_B} failed to send: Load failed`,
+    });
+  });
+
+  it('writes nothing to the sync log when there was nothing to upload', async () => {
+    await syncImagesOnce();
+    expect(recordMock).not.toHaveBeenCalled();
   });
 });

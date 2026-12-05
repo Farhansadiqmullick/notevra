@@ -1,7 +1,8 @@
 import { db } from '@/core/db/schema';
 import { logger } from '@/core/logging/logger';
+import { record } from '@/core/sync/syncLog';
 import { debounce } from '@/utils/debounce';
-import { accessToken, removeImage, uploadImage } from './remoteImages';
+import { accessToken, imageApiBase, removeImage, uploadImage } from './remoteImages';
 
 const log = logger.scoped('image-sync');
 
@@ -54,10 +55,22 @@ async function runRemovals(): Promise<void> {
   }
 }
 
-async function runUploads(): Promise<void> {
+interface UploadRound {
+  sent: number;
+  acked: number;
+  rejected: number;
+  problems: string[];
+}
+
+async function runUploads(round: UploadRound): Promise<void> {
   for (const { noteId, checksum } of await pendingUploads()) {
-    const result = await uploadImage(noteId, checksum);
-    if (result === 'denied') refused.add(keyOf(noteId, checksum));
+    round.sent++;
+    const result = await uploadImage(noteId, checksum, round.problems);
+    if (result === 'ok') round.acked++;
+    if (result === 'denied') {
+      round.rejected++;
+      refused.add(keyOf(noteId, checksum));
+    }
   }
 }
 
@@ -66,13 +79,28 @@ let running = false;
 export async function syncImagesOnce(): Promise<void> {
   if (running || !(await accessToken())) return;
   running = true;
+  const startedAt = Date.now();
+  const round: UploadRound = { sent: 0, acked: 0, rejected: 0, problems: [] };
   try {
     await runRemovals();
-    await runUploads();
+    await runUploads(round);
   } catch (e) {
     log.warn('image sync round failed; will retry', e);
+    round.problems.push(e instanceof Error ? e.message : String(e));
   } finally {
     running = false;
+    if (round.sent || round.problems.length) {
+      record({
+        kind: 'image',
+        target: imageApiBase(),
+        sent: round.sent,
+        acked: round.acked,
+        rejected: round.rejected,
+        ok: round.problems.length === 0,
+        error: round.problems[0],
+        ms: Date.now() - startedAt,
+      });
+    }
   }
 }
 
