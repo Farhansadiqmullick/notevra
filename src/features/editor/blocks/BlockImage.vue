@@ -20,6 +20,7 @@ import { useLiveQuery } from '@/composables/useLiveQuery';
 import { MAX_UPLOAD_BYTES, ImageProcessingError } from '@/core/media/imageProcessing';
 import { imageLink } from '@/core/media/remoteImages';
 import { useNoticeStore } from '@/stores/notice.store';
+import { useUiStore } from '@/stores/ui.store';
 import { debounce } from '@/utils/debounce';
 import { db, type BlockRow } from '@/core/db/schema';
 
@@ -71,6 +72,14 @@ async function copyLink() {
 const saveCaption = debounce((text: string) => {
   blockService.updateBlock(props.block.id, { props: { ...props.block.props, caption: text } });
 }, 300);
+
+const ui = useUiStore();
+// Enter in the caption starts a text line under the image, as on any other block
+async function nextLine() {
+  saveCaption.flush();
+  const id = await blockService.insertAfter(props.block.id, 'paragraph');
+  if (id) ui.setFocus(id);
+}
 
 async function onFiles(files: File[]) {
   error.value = '';
@@ -159,7 +168,7 @@ async function clearImage() {
     </template>
 
     <figcaption>
-      <EditableText class="cap" :model-value="caption" placeholder="Add a caption" @input="saveCaption" />
+      <EditableText class="cap" :model-value="caption" placeholder="Add a caption" @input="saveCaption" @enter="nextLine" />
     </figcaption>
 
     <ImageUrlDialog v-if="showDialog" :initial="remoteSrc" @submit="setUrl" @close="showDialog = false" />

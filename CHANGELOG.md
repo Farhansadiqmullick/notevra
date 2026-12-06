@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer]
 
 ## [Unreleased]
 
+### Fixed
+- Enter in an image's or a video's caption starts a text line below it, as on any other block.
+- In the Mac app, pressing Enter on a task or subtask puts the cursor in the new one, and the page no longer jumps to the top. It works the same as on the website.
+- On an Archive page, pasting or typing while no item is being edited starts a new item with what you pasted or typed, right after the selected item. Several pasted lines become several items, and copied Notevra tasks keep their subtasks.
+
 ## [1.4.0] — 2026-12-05
 
 ### Added

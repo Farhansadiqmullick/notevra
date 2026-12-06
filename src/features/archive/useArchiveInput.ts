@@ -1,0 +1,72 @@
+// Archive page: a paste or a typed key with no field being edited lands in a new item's text field.
+import { nextTick, onMounted, onUnmounted } from 'vue';
+import { blockService } from '@/services/block.service';
+import { useUiStore } from '@/stores/ui.store';
+import { CLIP_FORMAT, CLIP_VERSION, envelopeFromHtml, toPlainText, type ClipBlock } from '@/core/editor/clipboard';
+import { markdownToTasks } from '@/core/editor/pasteMarkdown';
+
+// every top-level block is drawn as an item row, so a paste becomes tasks; Notevra's own tasks keep their subtasks
+export function pastedItems(text: string, html?: string): ClipBlock[] {
+  const envelope = html ? envelopeFromHtml(html) : null;
+  if (envelope?.blocks.length && envelope.blocks.every((b) => b.type === 'task')) return envelope.blocks;
+  return markdownToTasks(envelope ? toPlainText(envelope.blocks) : text);
+}
+
+/**
+ * @param anchor the selected item; new items go right after it, else at the end
+ * @param open selects the new item and puts the caret in it
+ */
+export function useArchiveInput(noteId: string, anchor: () => string | null, open: (id: string) => void) {
+  const ui = useUiStore();
+  let typed: string | null = null; // keys that arrive while the new item is still being made
+
+  function busyElsewhere(target: EventTarget | null): boolean {
+    if (ui.paletteOpen || ui.settingsOpen || document.querySelector('.scrim')) return true;
+    const t = target as HTMLElement | null;
+    return !!t?.isContentEditable || !!t?.closest?.('input, textarea, select, [role="menu"], [role="dialog"], .menu');
+  }
+
+  async function onPaste(e: ClipboardEvent) {
+    if (e.defaultPrevented || busyElsewhere(e.target)) return;
+    const blocks = pastedItems(e.clipboardData?.getData('text/plain') ?? '', e.clipboardData?.getData('text/html'));
+    if (!blocks.length) return;
+    e.preventDefault();
+    const at = anchor();
+    const ids = await blockService.pasteBlocks(noteId, { format: CLIP_FORMAT, version: CLIP_VERSION, blocks }, at ? { after: at } : {});
+    if (ids[0]) open(ids[0]);
+  }
+
+  async function onKeydown(e: KeyboardEvent) {
+    if (e.key.length !== 1 || e.key === ' ' || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (e.defaultPrevented || busyElsewhere(e.target)) return;
+    e.preventDefault();
+    if (typed !== null) return void (typed += e.key);
+
+    typed = e.key;
+    try {
+      const at = anchor();
+      let written = typed;
+      const id = at
+        ? await blockService.insertAfter(at, 'task', { text: written })
+        : await blockService.createBlock(noteId, 'task', { text: written });
+      if (!id) return;
+      while (typed !== written) {
+        written = typed;
+        await blockService.updateBlock(id, { text: written });
+      }
+      open(id);
+      await nextTick();
+    } finally {
+      typed = null;
+    }
+  }
+
+  onMounted(() => {
+    document.addEventListener('paste', onPaste);
+    window.addEventListener('keydown', onKeydown);
+  });
+  onUnmounted(() => {
+    document.removeEventListener('paste', onPaste);
+    window.removeEventListener('keydown', onKeydown);
+  });
+}

@@ -286,7 +286,8 @@ defineExpose({ focus, openSlash });
 
 .et-wrap { position: relative; display: block; }
 /* the parent's class lands on .et-wrap; reset the inner element so inherited font/colour win */
-.editable { outline: none; cursor: text; white-space: pre-wrap; word-break: break-word; margin: 0; font: inherit; color: inherit; caret-color: var(--accent); }
+/* block even when tag="span": WebKit can't put a caret in an empty inline field, and focusing one scrolls to the top */
+.editable { display: block; outline: none; cursor: text; white-space: pre-wrap; word-break: break-word; margin: 0; font: inherit; color: inherit; caret-color: var(--accent); }
 /* keep x² and H₂O from pushing the line apart */
 .editable :deep(sup), .editable :deep(sub) { font-size: 0.75em; line-height: 0; }
 /* a chip, not just a mono font: mono fonts have no Bengali glyphs, so the font alone changes nothing */

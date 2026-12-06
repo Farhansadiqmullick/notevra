@@ -13,6 +13,7 @@ import VideoUrlDialog from '@/features/dialogs/VideoUrlDialog.vue';
 import { blockService } from '@/services/block.service';
 import { embedUrl, resolveThumbnail, PROVIDER_LABEL, type VideoRef, type VideoProvider } from '@/core/media/videoUrl';
 import { debounce } from '@/utils/debounce';
+import { useUiStore } from '@/stores/ui.store';
 import type { BlockRow } from '@/core/db/schema';
 import AppIcon from '@/components/primitives/AppIcon.vue';
 
@@ -43,6 +44,14 @@ watch(
 const saveCaption = debounce((text: string) => {
   blockService.updateBlock(props.block.id, { props: { ...props.block.props, caption: text } });
 }, 300);
+
+const ui = useUiStore();
+// Enter in the caption starts a text line under the video, as on any other block
+async function nextLine() {
+  saveCaption.flush();
+  const id = await blockService.insertAfter(props.block.id, 'paragraph');
+  if (id) ui.setFocus(id);
+}
 
 function setVideo(v: VideoRef) {
   blockService.updateBlock(props.block.id, {
@@ -98,7 +107,7 @@ function clearVideo() {
     </template>
 
     <figcaption>
-      <EditableText class="cap" :model-value="caption" placeholder="Add a caption" @input="saveCaption" />
+      <EditableText class="cap" :model-value="caption" placeholder="Add a caption" @input="saveCaption" @enter="nextLine" />
     </figcaption>
 
     <VideoUrlDialog v-if="showDialog" :initial="videoRef?.url" @submit="setVideo" @close="showDialog = false" />
