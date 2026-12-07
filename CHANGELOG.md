@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer]
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-08
+
+### Changed
+- New Blank and Planning pages start with a Text area, and "Add a block" adds one. Type `/` in a Text area to turn it into another block, or to put an image, video or divider below it.
+- Pasting several plain lines keeps them together in one Text area instead of splitting them into lines. Markdown (headings, lists, `[ ]` tasks, code) still becomes blocks. Pasted into a line that already has words, they go below it instead of into it.
+- An Archive item with no Content shows a Text area ready to type or paste into. It's saved only once you write something.
+- ↑ / ↓ move between the title and every Content line of an Archive item, as on a Blank page.
+
 ### Fixed
 - Enter in an image's or a video's caption starts a text line below it, as on any other block.
 - In the Mac app, pressing Enter on a task or subtask puts the cursor in the new one, and the page no longer jumps to the top. It works the same as on the website.

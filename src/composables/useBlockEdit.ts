@@ -89,7 +89,7 @@ export function useBlockEdit(blockId: string, noteId: string) {
   async function convert(type: string, text = '') {
     const kept = text.trim();
     const seed = !kept || KEEPS_TEXT.has(type) ? { text: kept }
-      : type === 'bulleted' || type === 'numbered' ? { props: { items: [kept] } }
+      : type === 'bulleted' || type === 'numbered' ? { props: { items: kept.split('\n').filter((l) => l.trim()) } }
       : type === 'code' ? { props: { code: kept } }
       : null;
 

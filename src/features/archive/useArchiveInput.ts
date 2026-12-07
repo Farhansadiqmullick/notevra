@@ -22,6 +22,8 @@ export function useArchiveInput(noteId: string, anchor: () => string | null, ope
 
   function busyElsewhere(target: EventTarget | null): boolean {
     if (ui.paletteOpen || ui.settingsOpen || document.querySelector('.scrim')) return true;
+    // a caret is on its way to a field: the key belongs there, not to a new item
+    if (Date.now() - ui.focusAt < 400) return true;
     const t = target as HTMLElement | null;
     return !!t?.isContentEditable || !!t?.closest?.('input, textarea, select, [role="menu"], [role="dialog"], .menu');
   }

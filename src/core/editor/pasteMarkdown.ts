@@ -59,6 +59,13 @@ export function markdownToBlocks(text: string): ClipBlock[] {
   return out;
 }
 
+// plain lines keep their shape in one Text area; markdown still splits into blocks
+export function pastedBlocks(text: string): ClipBlock[] {
+  const blocks = markdownToBlocks(text);
+  if (blocks.length < 2 || blocks.some((b) => b.type !== 'paragraph')) return blocks;
+  return [mk('textarea', text.replace(/\r\n?/g, '\n').trim())];
+}
+
 // for an Archive list: every line a task, markers dropped, [x] ticked; a code fence stays one task
 export function markdownToTasks(text: string): ClipBlock[] {
   return markdownToBlocks(text)

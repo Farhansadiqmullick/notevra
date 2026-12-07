@@ -43,7 +43,7 @@ const ui = useUiStore();
 const sync = useSyncStore();
 
 async function addBlock() {
-  const id = await blockService.createBlock(props.noteId, 'paragraph', {});
+  const id = await blockService.createBlock(props.noteId, 'textarea', {});
   ui.setFocus(id);
 }
 

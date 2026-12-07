@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { markdownToBlocks, markdownToTasks, isMultiLine, isMarkdownLine } from './pasteMarkdown';
+import { markdownToBlocks, markdownToTasks, isMultiLine, isMarkdownLine, pastedBlocks } from './pasteMarkdown';
 
 const shape = (text: string) => markdownToBlocks(text).map(({ type, text: t, checked, props }) => ({ type, text: t, checked, props }));
 
@@ -106,5 +106,20 @@ describe('isMultiLine', () => {
     expect(isMultiLine('one line\n\n')).toBe(false);
     expect(isMultiLine('a\nb')).toBe(true);
     expect(isMultiLine('```js')).toBe(true);
+  });
+});
+
+describe('pastedBlocks', () => {
+  it('keeps plain lines together in one Text area, blank lines included', () => {
+    const blocks = pastedBlocks('12 Park Road\r\n\r\nDhaka 1207\n');
+    expect(blocks.map((b) => [b.type, b.text])).toEqual([['textarea', '12 Park Road\n\nDhaka 1207']]);
+  });
+
+  it('still splits markdown into blocks', () => {
+    expect(pastedBlocks('# Plan\nfirst line\n- milk').map((b) => b.type)).toEqual(['heading', 'paragraph', 'bulleted']);
+  });
+
+  it('leaves one plain line as a line', () => {
+    expect(pastedBlocks('just this').map((b) => b.type)).toEqual(['paragraph']);
   });
 });
