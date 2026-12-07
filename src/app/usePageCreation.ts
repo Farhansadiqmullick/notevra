@@ -67,10 +67,10 @@ export function usePageCreation(opts: {
   // from the note's own `awaitingTitle` flag, so a reload mid-flow still lands on the prompt
   const awaitingTitle = computed(() => !!opts.activeNote.value?.properties?.awaitingTitle);
 
-  // one empty block with `/` open; Archive gets a focused empty task, since its rows are select-first
+  // one empty Text area with `/` open; Archive gets a focused empty task, since its rows are select-first
   async function startWriting(note: { id: string; type: PageType }) {
     const isList = note.type === 'archive';
-    const blockId = await blockService.createBlock(note.id, isList ? 'task' : 'paragraph', {});
+    const blockId = await blockService.createBlock(note.id, isList ? 'task' : 'textarea', {});
     ui.setFocus(blockId, { withSlash: !isList });
   }
 

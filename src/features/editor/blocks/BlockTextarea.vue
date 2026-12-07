@@ -31,10 +31,8 @@ import type { BlockRow } from '@/core/db/schema';
 
 const props = defineProps<{ block: BlockRow }>();
 
-// the same write path every other text block uses — debounced save, Backspace-on-empty removes the
-// block, Tab indents. `addAfter` is deliberately unused: Enter is a newline here, so the only way
-// out of this block is to click or arrow out of it.
-const { save, removeSelf, indent, outdent, editable } = useBlockEdit(props.block.id, props.block.noteId);
+// Enter is a newline here, so `addAfter` is unused; `/` converts it, or puts a media block below it
+const { save, convert, removeSelf, indent, outdent, editable } = useBlockEdit(props.block.id, props.block.noteId);
 
 const text = computed(() => props.block.text ?? '');
 </script>
@@ -47,9 +45,11 @@ const text = computed(() => props.block.text ?? '');
       class="body"
       multiline
       marks
+      slash
       :model-value="text"
-      placeholder="Write freely — Enter starts a new line, not a new block"
+      placeholder="Write or paste — Enter starts a new line, / for blocks"
       @input="save"
+      @slash-select="convert"
       @empty-backspace="removeSelf"
       @indent="indent"
       @outdent="outdent"

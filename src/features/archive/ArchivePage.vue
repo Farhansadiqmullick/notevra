@@ -25,6 +25,7 @@ import { useSyncStore } from '@/stores/sync.store';
 import AppIcon from '@/components/primitives/AppIcon.vue';
 import { usePageHistory } from '@/composables/usePageHistory';
 import { useArchiveKeys } from './useArchiveKeys';
+import { useArchiveInput } from './useArchiveInput';
 
 const props = defineProps<{ noteId: string }>();
 const spaceName = useSpaceName(computed(() => props.noteId));
@@ -98,6 +99,12 @@ useArchiveKeys(drawnIds, () => a.selectedId.value, (id, mode) => {
   a.select(id);
   if (mode === 'edit') ui.setFocus(id); // the row opens for typing, caret at the end of its text
   void list.value?.scrollToItem(id, mode === 'focus');
+});
+
+// no field being edited: a paste or a typed key starts a new item after the selected one
+useArchiveInput(props.noteId, () => a.selectedId.value || null, (id) => {
+  a.select(id);
+  ui.setFocus(id);
 });
 
 // a hit inside an item's Content: scroll to that line in the detail and flash it once

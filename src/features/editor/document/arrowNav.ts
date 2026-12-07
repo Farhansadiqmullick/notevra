@@ -1,5 +1,5 @@
 // ↑ on a field's first line / ↓ on its last line moves the caret into the field above / below.
-import { onMounted, onUnmounted, type Ref } from 'vue';
+import { onUnmounted, watch, type Ref } from 'vue';
 import { selectionRange } from '@/components/primitives/editable/caret';
 
 export type ArrowDir = 'up' | 'down';
@@ -54,6 +54,10 @@ export function useArrowNav(root: Ref<HTMLElement | null>, skip: () => boolean) 
     placeCaret(next, dir === 'up'); // going up lands at the end, going down at the start
   }
 
-  onMounted(() => root.value?.addEventListener('keydown', onKeydown));
+  // follows the root, which can come and go (the Archive detail is empty until an item is picked)
+  watch(root, (el, old) => {
+    old?.removeEventListener('keydown', onKeydown);
+    el?.addEventListener('keydown', onKeydown);
+  }, { immediate: true, flush: 'post' });
   onUnmounted(() => root.value?.removeEventListener('keydown', onKeydown));
 }

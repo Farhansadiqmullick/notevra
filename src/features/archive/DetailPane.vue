@@ -10,9 +10,9 @@ import { db, type BlockRow } from '@/core/db/schema';
 import { useLiveQuery } from '@/composables/useLiveQuery';
 import { blockService } from '@/services/block.service';
 import { deleteWithUndo } from '@/composables/useUndoableDelete';
-import { markdownToBlocks } from '@/core/editor/pasteMarkdown';
 import { useTaskPin } from './useTaskPin';
-import { pasteIntoEmpty } from './pasteIntoEmpty';
+import { useDetailContent } from './useDetailContent';
+import ContentStarter from './ContentStarter.vue';
 import { useUiStore } from '@/stores/ui.store';
 import { useNoticeStore } from '@/stores/notice.store';
 import { shortWhen, fullWhen } from '@/core/editor/snooze';
@@ -124,12 +124,7 @@ useSnoozeShortcut(() => !!props.block, () => (menu.value = 'snooze'));
 
 const { pinned, atCap, pinTitle, togglePin } = useTaskPin(() => props.block);
 
-// a multi-line paste into an empty Content line becomes blocks, as on a Single page
-function onContentPaste(e: ClipboardEvent) {
-  const id = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-block-id]')?.dataset.blockId;
-  const into = children.value.find((c) => c.id === id);
-  if (into) pasteIntoEmpty(e, into, markdownToBlocks);
-}
+const { root, onContentPaste } = useDetailContent(children);
 /**
  * Move to → Archive.
  *
@@ -174,7 +169,7 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocDown));
 </script>
 
 <template>
-  <section class="detail" v-if="block">
+  <section ref="root" class="detail" v-if="block">
     <div class="actionbar">
       <!--
         Chevron only. "List" named the destination in words the rest of the app never uses — the
@@ -290,6 +285,7 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocDown));
       <div class="content" @paste="onContentPaste">
         <div class="detlabel">CONTENT</div>
         <SubtaskRow v-for="c in children" :key="c.id" :block="c" />
+        <ContentStarter v-if="!children.length" :key="block.id" :item="block" />
         <div class="addrow">
           <button class="addnote" @click="addNote">+ Write a line</button>
           <button class="addnote" @click="addSubtask">+ Add a subtask</button>

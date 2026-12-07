@@ -5,7 +5,7 @@ import { blockService } from '@/services/block.service';
 import {
   toPlainText, toHtml, envelopeFromHtml, parseEnvelope, fromPlainText, CLIP_FORMAT, CLIP_VERSION, type ClipEnvelope,
 } from '@/core/editor/clipboard';
-import { markdownToBlocks, isMultiLine, isMarkdownLine } from '@/core/editor/pasteMarkdown';
+import { pastedBlocks, isMultiLine, isMarkdownLine } from '@/core/editor/pasteMarkdown';
 import { logger } from '@/core/logging/logger';
 import { detectPastedMedia, type PastedMedia } from '@/core/media/pastedMedia';
 import { probeImageUrl } from '@/core/media/imageUrl';
@@ -15,6 +15,9 @@ import { storage } from '@/core/media/storage';
 import { toPngBlob } from '@/core/media/toPng';
 import { PROVIDER_LABEL } from '@/core/media/videoUrl';
 import { db, type BlockRow } from '@/core/db/schema';
+
+// blocks whose text is one line, so a multi-line paste can't keep its shape inside them
+const ONE_LINE = new Set(['paragraph', 'heading', 'task', 'quote', 'callout']);
 
 /**
  * @param props the document's props, read at call time so they stay live
@@ -112,12 +115,15 @@ export function useDocClipboard(
 
     if (!envelope && target?.isContentEditable) {
       const into = text ? markdownTarget(target, text) : undefined;
-      if (!into) return; // foreign text into a block → plain paste
+      const line = !into && text && isMultiLine(text) ? lineWithText(target) : undefined;
+      if (!into && !line) return; // foreign text into a block → plain paste
       e.preventDefault(); // before any await, or the browser has already pasted
-      return pasteMarkdownInto(into, text!);
+      return into ? pasteMarkdownInto(into, text!) : pasteBelow(line!, text!);
     }
 
-    const payload = envelope ?? { format: CLIP_FORMAT, version: CLIP_VERSION, blocks: fromPlainText(text ?? '') };
+    const area = text && isMultiLine(text) ? pastedBlocks(text) : [];
+    const blocks = area.length === 1 && area[0]!.type === 'textarea' ? area : fromPlainText(text ?? '');
+    const payload = envelope ?? { format: CLIP_FORMAT, version: CLIP_VERSION, blocks };
     if (!payload.blocks.length) return;
     e.preventDefault();
 
@@ -157,7 +163,7 @@ export function useDocClipboard(
     const caretId = (target?.closest('.blk') as HTMLElement | null)?.dataset.blockId;
     const caret = caretId ? props.blocks.find((b) => b.id === caretId) : undefined;
     const after = caret?.id ?? selectedInOrder.value[selectedInOrder.value.length - 1] ?? props.blocks[props.blocks.length - 1]?.id;
-    const emptyLine = caret?.type === 'paragraph' && !(caret.text ?? '').trim() && !(target?.textContent ?? '').trim();
+    const emptyLine = (caret?.type === 'paragraph' || caret?.type === 'textarea') && !(caret.text ?? '').trim() && !(target?.textContent ?? '').trim();
     ui.clearSelection();
     if (emptyLine) {
       await blockService.convertBlock(caret!.id, type, { props: p, text });
@@ -241,16 +247,31 @@ export function useDocClipboard(
     return src?.startsWith('https://') ? { kind: 'image', url: src } : null;
   }
 
-  /** the empty Text block a markdown paste should split into, if that's where the caret is */
+  /** the empty Text line or Text area a markdown paste should split into, if that's where the caret is */
   function markdownTarget(target: HTMLElement, text: string): BlockRow | undefined {
     const id = (target.closest('.blk') as HTMLElement | null)?.dataset.blockId;
     const into = id ? props.blocks.find((b) => b.id === id) : undefined;
-    if (into?.type !== 'paragraph' || (into.text ?? '').trim() || (target.textContent ?? '').trim()) return undefined;
+    if ((into?.type !== 'paragraph' && into?.type !== 'textarea') || (into.text ?? '').trim() || (target.textContent ?? '').trim()) return undefined;
     return isMultiLine(text) || isMarkdownLine(text) ? into : undefined;
   }
 
+  // a top-level one-line block with words in it; subtasks, table cells and Text areas take the paste themselves
+  function lineWithText(target: HTMLElement): BlockRow | undefined {
+    const blk = target.closest<HTMLElement>('.blk');
+    if (!blk || target.closest('table') || target.closest<HTMLElement>('[data-block-id]') !== blk) return undefined;
+    const line = props.blocks.find((b) => b.id === blk.dataset.blockId);
+    return line && ONE_LINE.has(line.type) ? line : undefined;
+  }
+
+  // several lines pasted into a line that already has words go below it, not into it
+  async function pasteBelow(line: BlockRow, text: string) {
+    const ids = await blockService.pasteBlocks(props.noteId, { format: CLIP_FORMAT, version: CLIP_VERSION, blocks: pastedBlocks(text) }, { after: line.id });
+    ui.clearSelection();
+    if (ids[0]) ui.setFocus(ids[0]);
+  }
+
   async function pasteMarkdownInto(into: BlockRow, text: string) {
-    const blocks = markdownToBlocks(text);
+    const blocks = pastedBlocks(text);
     const ids = await blockService.pasteBlocks(props.noteId, { format: CLIP_FORMAT, version: CLIP_VERSION, blocks }, { after: into.id });
     // deleted rather than reused: its own debounced save could still land and wipe the first pasted line
     await blockService.deleteBlock(into.id);
