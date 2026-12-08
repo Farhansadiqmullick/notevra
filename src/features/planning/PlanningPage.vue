@@ -18,6 +18,7 @@ import BlockDocument from '@/features/editor/BlockDocument.vue';
 import { shortcut } from '@/utils/platform';
 import { PLANNING_PROPERTY_FIELDS } from '@/core/editor/propertyFields';
 import DocOutline from '@/features/editor/DocOutline.vue';
+import CommentsPanel from '@/features/editor/comments/CommentsPanel.vue';
 import NoteTitle from '@/features/editor/NoteTitle.vue';
 import PropertiesRail from '@/features/editor/PropertiesRail.vue';
 import ShareButton from '@/features/editor/ShareButton.vue';
@@ -31,11 +32,14 @@ import { usePageHistory } from '@/composables/usePageHistory';
 import { isTempNote } from '@/composables/useSmartList';
 import KeepAsPageDialog from '@/features/dialogs/KeepAsPageDialog.vue';
 import { useKeepTempNote } from './useKeepTempNote';
+import { provideReadOnly, vReadOnly } from '@/composables/useReadOnly';
+import ReadOnlyChip from '@/features/editor/ReadOnlyChip.vue';
 
 const props = defineProps<{ noteId: string }>();
 const spaceName = useSpaceName(computed(() => props.noteId));
-const hist = usePageHistory(computed(() => props.noteId));
 const p = usePlanning(props.noteId);
+const { readOnly, guest } = provideReadOnly(p.note);
+const hist = usePageHistory(computed(() => props.noteId), () => readOnly.value);
 const scroller = ref<HTMLElement | null>(null);
 useScrollMemory(props.noteId, scroller);
 const ui = useUiStore();
@@ -126,10 +130,12 @@ const railKey = shortcut('\\');
           <NoteTitle class="cr-cur" :note-id="noteId" :title="p.note.value?.title ?? ''" />
         </nav>
         <span class="typechip sm"><TypeGlyph type="planning" :size="12" /> Planning</span>
+        <ReadOnlyChip v-if="readOnly" />
         <NotificationBell />
         <div class="spacer" />
         <DocOutline :note-id="noteId" />
-        <div class="hist" role="group" aria-label="Undo and redo">
+        <CommentsPanel :note-id="noteId" />
+        <div v-if="!readOnly" class="hist" role="group" aria-label="Undo and redo">
           <button class="histbtn" :disabled="!hist.undoable.value" :title="hist.undoLabel" :aria-label="hist.undoLabel" @click="hist.undo()"><AppIcon name="undo" /></button>
           <button class="histbtn" :disabled="!hist.redoable.value" :title="hist.redoLabel" :aria-label="hist.redoLabel" @click="hist.redo()"><AppIcon name="redo" /></button>
         </div>
@@ -149,17 +155,19 @@ const railKey = shortcut('\\');
         <div class="menu-wrap">
           <button class="more tap-target" title="Page actions" aria-label="Page actions" @click="pageActions.toggle()"><AppIcon name="more" /></button>
           <div v-if="pageActions.open.value" class="menu">
-            <button @click="pageActions.rename()">Rename…</button>
-            <template v-if="!isTemp">
-              <span class="menu-label">Turn into</span>
-              <button @click="pageActions.changeType('single')">Blank page</button>
-              <button @click="pageActions.changeType('archive')">Archive list</button>
+            <template v-if="!readOnly">
+              <button @click="pageActions.rename()">Rename…</button>
+              <template v-if="!isTemp">
+                <span class="menu-label">Turn into</span>
+                <button @click="pageActions.changeType('single')">Blank page</button>
+                <button @click="pageActions.changeType('archive')">Archive list</button>
+              </template>
+              <span class="menu-sep" />
             </template>
-            <span class="menu-sep" />
-            <button @click="pageActions.archive()">Move to Archive</button>
-            <button @click="pageActions.duplicate()">Duplicate page</button>
+            <button v-if="!guest" @click="pageActions.archive()">Move to Archive</button>
+            <button v-if="!readOnly" @click="pageActions.duplicate()">Duplicate page</button>
             <button @click="pageActions.exportPage()">Export this page</button>
-            <button class="danger" @click="pageActions.remove()">Delete page</button>
+            <button v-if="!guest" class="danger" @click="pageActions.remove()">Delete page</button>
           </div>
         </div>
       </header>
@@ -167,7 +175,7 @@ const railKey = shortcut('\\');
       <!-- the SCROLL container is the whole content area, so the scrollbar sits at the
            properties edge; the reading column is centred inside it -->
       <div ref="scroller" class="docscroll">
-        <div class="doc">
+        <div v-read-only="readOnly" class="doc">
           <!--
             The page's name, in the page. Planning was the only type without one: Single has it in
             the document and Archive has it above the list, but here the breadcrumb was the only
@@ -187,7 +195,7 @@ const railKey = shortcut('\\');
           <!-- Planning tasks carry priority + tags only (they're for finding work, not scheduling
                it) — no due date or assignee, so the inline editor stays light. -->
           <BlockDocument class="doc-body" :blocks="p.blocks.value" :note-id="noteId" :property-fields="PLANNING_PROPERTY_FIELDS" />
-          <button class="addline" @click="addBlock"><span class="addline-ic" aria-hidden="true"><AppIcon name="plus" :size="12" /></span> Add a block <span class="addline-hint">or type /</span></button>
+          <button v-if="!readOnly" class="addline" @click="addBlock"><span class="addline-ic" aria-hidden="true"><AppIcon name="plus" :size="12" /></span> Add a block <span class="addline-hint">or type /</span></button>
         </div>
       </div>
     </div>

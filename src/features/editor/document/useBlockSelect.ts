@@ -1,21 +1,35 @@
 // Picking blocks: modifier clicks, long-press on touch, Esc to select, and the keys that act on a selection.
-import { computed, watch, onMounted, onUnmounted, type ComputedRef } from 'vue';
+import { computed, ref, watch, onMounted, onUnmounted, type ComputedRef } from 'vue';
 import { useUiStore } from '@/stores/ui.store';
 import { deleteWithUndo } from '@/composables/useUndoableDelete';
+import { useReadOnly } from '@/composables/useReadOnly';
 import { IS_MAC } from '@/utils/platform';
 import type { BlockRow } from '@/core/db/schema';
+
+const HOLD_MS = 500;
+const MOVE_PX = 8; // a finger is never perfectly still; less than this is still "holding"
+
+export interface HoldActions {
+  /** a long-press on a page you can't edit */
+  readOnly?: (blockId: string) => void;
+  /** the finger moved after a long-press: start dragging from here */
+  drag?: (b: BlockRow, x: number, y: number) => void;
+}
 
 export function useBlockSelect(
   props: { readonly blocks: BlockRow[] },
   order: ComputedRef<string[]>,
   selectedInOrder: ComputedRef<string[]>,
   copySelection: () => void,
+  hold: HoldActions = {},
 ) {
   const ui = useUiStore();
+  const readOnly = useReadOnly();
   const hasSelection = computed(() => ui.selectedBlockIds.length > 0);
 
   /** ⌘/Ctrl+click toggles, Shift+click extends a range; a plain click leaves selection alone. */
   function onRowClick(b: BlockRow, e: MouseEvent) {
+    if (readOnly.value) return;
     if (e.shiftKey && ui.lastSelectedId) {
       e.preventDefault();
       ui.selectRange(b.id, order.value);
@@ -33,19 +47,55 @@ export function useBlockSelect(
     if (IS_MAC && e.ctrlKey) onRowClick(b, e);
   }
 
-  /** Mobile: press-and-hold a block (~600ms) turns on select mode and picks it. */
+  /**
+   * Mobile press-and-hold: picks the block (select mode), and moving the finger after that drags it.
+   * On a read-only page the hold goes to `hold.readOnly` instead (a guest comments).
+   */
   let holdTimer: ReturnType<typeof setTimeout> | null = null;
-  function onTouchStart(b: BlockRow) {
+  const heldId = ref<string | null>(null);
+  let disarm = () => {};
+  function onTouchStart(b: BlockRow, e: TouchEvent) {
     clearHold();
+    const t = e.touches[0];
+    if (!t) return;
+    const start = { x: t.clientX, y: t.clientY };
     holdTimer = setTimeout(() => {
+      holdTimer = null;
+      navigator.vibrate?.(12);
+      if (readOnly.value) return hold.readOnly?.(b.id);
       ui.setSelectMode(true);
-      ui.toggleSelected(b.id);
-    }, 600);
+      if (!ui.selectedBlockIds.includes(b.id)) ui.toggleSelected(b.id);
+      arm(b, start);
+    }, HOLD_MS);
+  }
+  // after the hold: lift the row, and turn the first real finger move into a drag
+  function arm(b: BlockRow, start: { x: number; y: number }) {
+    heldId.value = b.id;
+    const move = (ev: TouchEvent) => {
+      const t = ev.touches[0];
+      if (!t || Math.hypot(t.clientX - start.x, t.clientY - start.y) < MOVE_PX) return;
+      disarm();
+      if (!hold.drag) return; // a list without drag-from-hold scrolls as usual
+      ev.preventDefault();
+      hold.drag(b, t.clientX, t.clientY);
+    };
+    const up = () => disarm();
+    disarm = () => {
+      heldId.value = null;
+      window.removeEventListener('touchmove', move);
+      window.removeEventListener('touchend', up);
+      window.removeEventListener('touchcancel', up);
+      disarm = () => {};
+    };
+    window.addEventListener('touchmove', move, { passive: false });
+    window.addEventListener('touchend', up);
+    window.addEventListener('touchcancel', up);
   }
   function clearHold() {
     if (holdTimer) clearTimeout(holdTimer);
     holdTimer = null;
   }
+  onUnmounted(() => disarm());
 
   async function deleteSelection() {
     const ids = [...selectedInOrder.value];
@@ -120,5 +170,5 @@ export function useBlockSelect(
   onMounted(() => window.addEventListener('keydown', onEscapeToSelect));
   onUnmounted(() => window.removeEventListener('keydown', onEscapeToSelect));
 
-  return { hasSelection, onRowClick, onRowContextMenu, onTouchStart, clearHold, deleteSelection, selectOnly };
+  return { hasSelection, heldId, onRowClick, onRowContextMenu, onTouchStart, clearHold, deleteSelection, selectOnly };
 }

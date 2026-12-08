@@ -1,6 +1,7 @@
 // Page-wide block selection: ⌘A, a mouse drag across blocks, and marks on the selected blocks.
 import { computed, onMounted, onUnmounted, type ComputedRef, type Ref } from 'vue';
 import { useUiStore } from '@/stores/ui.store';
+import { useReadOnly } from '@/composables/useReadOnly';
 import { blockService } from '@/services/block.service';
 import { markWhole, wholeHasMark, type Mark } from '@/core/editor/marks';
 import type { BlockRow } from '@/core/db/schema';
@@ -15,6 +16,8 @@ export function useDocSelection(
   selectedInOrder: ComputedRef<string[]>,
 ) {
   const ui = useUiStore();
+  // a read-only page keeps the browser's own text selection, never a block selection
+  const readOnly = useReadOnly();
 
   function selectIds(ids: string[], anchor: string | null) {
     (document.activeElement as HTMLElement | null)?.blur?.();
@@ -25,7 +28,7 @@ export function useDocSelection(
 
   /* ⌘A: the first press selects the block's text as usual; the next one takes every block */
   function onKeydown(e: KeyboardEvent) {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.code !== 'KeyA') return;
+    if (readOnly.value || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.code !== 'KeyA') return;
     if (document.querySelector('.scrim')) return; // a dialog owns the keyboard
     const t = e.target as HTMLElement | null;
     const inDoc = !!t && !!root.value?.contains(t);
@@ -51,7 +54,7 @@ export function useDocSelection(
   }
 
   function onMouseDown(e: MouseEvent) {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || ui.editingBlockId) return;
+    if (readOnly.value || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || ui.editingBlockId) return;
     const t = e.target as HTMLElement;
     if (t.closest('.handle, .ctrls, .seltoolbar, button, input, textarea, select')) return;
     startId = (t.closest('.blk') as HTMLElement | null)?.dataset.blockId ?? null;

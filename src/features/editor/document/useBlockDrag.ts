@@ -58,11 +58,15 @@ export function useBlockDrag(
 
   /** touch drag: same three zones, driven by touch events + hit-testing */
   function onHandleTouchStart(b: BlockRow, e: TouchEvent) {
+    const t = e.touches[0];
+    if (t) startTouchDrag(b, t.clientX, t.clientY);
+  }
+  // from the handle at once, or from a long-press on the row once the finger moves
+  function startTouchDrag(b: BlockRow, x: number, y: number) {
     if (locked.value) return;
     clearHold(); // the row's long-press-to-select must not also fire
     draggingId.value = b.id;
-    const t = e.touches[0];
-    touchPos.value = { x: t.clientX, y: t.clientY };
+    touchPos.value = { x, y };
     window.addEventListener('touchmove', onTouchDragMove, { passive: false });
     window.addEventListener('touchend', onTouchDragEnd);
     window.addEventListener('touchcancel', endDrag);
@@ -129,5 +133,5 @@ export function useBlockDrag(
     }
   }
 
-  return { draggingId, overId, dropMode, touchPos, onDragStart, onDragOver, onDrop, onHandleTouchStart, endDrag };
+  return { draggingId, overId, dropMode, touchPos, onDragStart, onDragOver, onDrop, onHandleTouchStart, startTouchDrag, endDrag };
 }

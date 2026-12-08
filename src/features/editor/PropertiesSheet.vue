@@ -13,10 +13,12 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import NotePropertiesPanel from '@/features/editor/NotePropertiesPanel.vue';
 import NoteActions from '@/features/editor/NoteActions.vue';
+import { useReadOnly, vReadOnly } from '@/composables/useReadOnly';
 import type { NoteRow } from '@/core/db/schema';
 
 const props = defineProps<{ note: NoteRow | undefined }>();
 const emit = defineEmits<{ close: [] }>();
+const readOnly = useReadOnly();
 
 const full = ref(false);
 /** live finger offset while dragging, in px (0 = at rest) */
@@ -81,8 +83,8 @@ onUnmounted(() => {
         <button class="done" @click="emit('close')">Done</button>
       </header>
 
-      <div class="body">
-        <NoteActions :note="props.note" compact />
+      <div v-read-only="readOnly" class="body">
+        <NoteActions v-if="!readOnly" :note="props.note" compact />
         <NotePropertiesPanel :note="props.note" compact />
       </div>
     </section>

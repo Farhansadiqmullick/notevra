@@ -14,6 +14,7 @@ import { ref, computed, nextTick } from 'vue';
 import { useScrollMemory } from '@/composables/useScrollMemory';
 import { useUiStore } from '@/stores/ui.store';
 import { useArchiveMarks } from './useArchiveMarks';
+import { useReadOnly } from '@/composables/useReadOnly';
 import SelectionToolbar from '@/features/editor/document/SelectionToolbar.vue';
 import AppIcon from '@/components/primitives/AppIcon.vue';
 
@@ -41,6 +42,7 @@ const emit = defineEmits<{
 }>();
 
 const ui = useUiStore();
+const readOnly = useReadOnly();
 const scroller = ref<HTMLElement | null>(null);
 // a search hit scrolls to its own item, so the remembered position would only fight it
 useScrollMemory(props.noteId, scroller, !ui.revealBlockId);
@@ -73,12 +75,13 @@ defineExpose({ scrollToItem });
         <template v-if="updatedAt"> · updated {{ ago(updatedAt) }}</template>
       </p>
       <div class="filters">
-        <BasePill label="Open" :active="filter === 'open'" interactive @click="emit('setFilter', 'open')" />
-        <BasePill label="All" :active="filter === 'all'" interactive @click="emit('setFilter', 'all')" />
-        <BasePill label="Done" :active="filter === 'done'" interactive @click="emit('setFilter', 'done')" />
+        <BasePill label="Open" data-read-ok :active="filter === 'open'" interactive @click="emit('setFilter', 'open')" />
+        <BasePill label="All" data-read-ok :active="filter === 'all'" interactive @click="emit('setFilter', 'all')" />
+        <BasePill label="Done" data-read-ok :active="filter === 'done'" interactive @click="emit('setFilter', 'done')" />
         <!-- was a dead button labelled "Sort ⌄". It cycles Added → A→Z → Z→A and SHOWS which one
              is active — a control that reports its own state needs no dropdown. -->
         <button
+          data-read-ok
           class="sort tap-target"
           type="button"
           :class="{ on: sort !== 'added' }"
@@ -101,7 +104,7 @@ defineExpose({ scrollToItem });
         @select="emit('select', b.id)"
         @mark="(e) => marks.onRowClick(b, e)"
         @contextmenu="marks.onRowContextMenu(b, $event)"
-        @touchstart.passive="marks.onTouchStart(b)"
+        @touchstart.passive="marks.onTouchStart(b, $event)"
         @touchend="marks.clearHold"
         @touchmove="marks.clearHold"
         @touchcancel="marks.clearHold"
@@ -109,7 +112,7 @@ defineExpose({ scrollToItem });
         @delete="emit('delete', b)"
       />
 
-      <button class="add" type="button" @click="emit('addItem')">
+      <button v-if="!readOnly" class="add" type="button" @click="emit('addItem')">
         <span class="add-box" aria-hidden="true"><AppIcon name="plus" /></span>
         <span class="add-label">Add item</span>
       </button>
@@ -137,7 +140,7 @@ defineExpose({ scrollToItem });
           @select="emit('select', b.id)"
           @mark="(e) => marks.onRowClick(b, e)"
           @contextmenu="marks.onRowContextMenu(b, $event)"
-          @touchstart.passive="marks.onTouchStart(b)"
+          @touchstart.passive="marks.onTouchStart(b, $event)"
           @touchend="marks.clearHold"
           @touchmove="marks.clearHold"
           @touchcancel="marks.clearHold"

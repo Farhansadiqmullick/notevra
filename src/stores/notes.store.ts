@@ -52,6 +52,7 @@ export function sidebarGroups(workspaces: WorkspaceRow[], notes: NoteRow[]): Sid
         // not the PERSONAL fold: it draws from several rows, so "which one did you just rename?"
         // has no answer. Not somebody else's space either — that name is not yours to change.
         manageable: !isPersonal && !isSomeoneElsesSpace(ws),
+        viewOnly: ws.role === 'guest',
         personal: isPersonal,
         notes: pinnedFirst(isPersonal ? personal.flatMap(notesOf) : notesOf(ws)),
       },
@@ -73,7 +74,7 @@ export function sidebarGroups(workspaces: WorkspaceRow[], notes: NoteRow[]): Sid
  * created AND shared starts reading as shared too, which `role` alone cannot tell you.
  */
 function isSomeoneElsesSpace(ws: WorkspaceRow): boolean {
-  return ws.role === 'member';
+  return ws.role === 'member' || ws.role === 'guest';
 }
 
 export const useNotesStore = defineStore('notes', () => {
@@ -116,7 +117,12 @@ export const useNotesStore = defineStore('notes', () => {
     // an unknown workspace is not a licence to delete — the row this page hangs off is missing,
     // and the safe reading of "I cannot tell" is no
     if (!ws) return false;
-    return ws.role !== 'member';
+    return ws.role !== 'member' && ws.role !== 'guest';
+  }
+
+  // a guest reads and (soon) comments; the server refuses their edits, so the UI offers none
+  function isGuestIn(workspaceId: string | undefined): boolean {
+    return !!workspaceId && workspaces.value.find((w) => w.id === workspaceId)?.role === 'guest';
   }
 
   /** all archived (not trashed) notes — the Personal Archive area; never auto-deleted */
@@ -134,12 +140,12 @@ export const useNotesStore = defineStore('notes', () => {
   const targetWorkspaces = computed(() => {
     const personal = personalWorkspaces(visibleWorkspaces.value);
     return visibleWorkspaces.value.filter(
-      (ws) => ws.role !== 'member' && (ws.kind !== 'personal' || ws.id === personal[0]?.id),
+      (ws) => ws.role !== 'member' && ws.role !== 'guest' && (ws.kind !== 'personal' || ws.id === personal[0]?.id),
     );
   });
 
   return {
     workspaces, visibleWorkspaces, notes, groups, archivedNotes, trashedNotes, trashedProjects, archiveCounts,
-    canAdministerPage, targetWorkspaces,
+    canAdministerPage, isGuestIn, targetWorkspaces,
   };
 });

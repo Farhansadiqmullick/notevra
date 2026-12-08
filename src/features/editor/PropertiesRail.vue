@@ -14,6 +14,7 @@
  */
 import { computed, onMounted, onUnmounted, watch } from 'vue';
 import { usePropsRail } from '@/composables/usePropsRail';
+import { useReadOnly, vReadOnly } from '@/composables/useReadOnly';
 import { useUiStore } from '@/stores/ui.store';
 import { fullWhen } from '@/core/editor/snooze';
 import NotePropertiesPanel from '@/features/editor/NotePropertiesPanel.vue';
@@ -24,6 +25,7 @@ import AppIcon from '@/components/primitives/AppIcon.vue';
 
 const props = defineProps<{ note: NoteRow | undefined }>();
 const rail = usePropsRail();
+const readOnly = useReadOnly();
 
 const p = computed(() => props.note?.properties ?? {});
 const snoozedUntil = computed(() => p.value.snoozedUntil as number | undefined);
@@ -68,13 +70,13 @@ watch(() => ui.snoozeAsked, (asked) => {
       <span v-if="setCount" class="badge">{{ setCount }}</span>
     </button>
 
-    <div v-else class="body">
+    <div v-else v-read-only="readOnly" class="body">
       <div class="head">
         <span class="label">PROPERTIES</span>
-        <button class="collapse" title="Hide properties (⌘\)" aria-label="Hide properties" @click="rail.hide()"><AppIcon name="chevron-right" /></button>
+        <button class="collapse" data-read-ok title="Hide properties (⌘\)" aria-label="Hide properties" @click="rail.hide()"><AppIcon name="chevron-right" /></button>
       </div>
 
-      <NoteActions :note="note" compact />
+      <NoteActions v-if="!readOnly" :note="note" compact />
       <div v-if="snoozedUntil" class="snoozebar">💤 Snoozed until {{ fullWhen(snoozedUntil) }}</div>
 
       <NotePropertiesPanel :note="note" compact />

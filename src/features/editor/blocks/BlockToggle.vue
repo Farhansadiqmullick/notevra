@@ -13,18 +13,23 @@ import EditableText from '@/components/primitives/EditableText.vue';
 import { useBlockEdit } from '@/composables/useBlockEdit';
 import { useEditableItems } from '@/composables/useEditableItems';
 import { blockService } from '@/services/block.service';
+import { useReadOnly } from '@/composables/useReadOnly';
 import type { BlockRow } from '@/core/db/schema';
 import AppIcon from '@/components/primitives/AppIcon.vue';
 
 const props = defineProps<{ block: BlockRow }>();
 const { save, addAfter, convert, removeSelf, indent, outdent, editable } = useBlockEdit(props.block.id, props.block.noteId);
 const { items, focusIndex, onInput, addItem, removeItem } = useEditableItems(() => props.block);
+const readOnly = useReadOnly();
 
-const open = computed(() => props.block.props?.collapsed !== true);
+// a read-only page opens and closes a toggle on screen only; nothing is saved
+const shown = ref<boolean | null>(null);
+const open = computed(() => shown.value ?? props.block.props?.collapsed !== true);
 const count = computed(() => items.value.length);
 const editingHeader = ref(false);
 
 function toggleOpen() {
+  if (readOnly.value) return void (shown.value = !open.value);
   blockService.updateBlock(props.block.id, { props: { ...props.block.props, collapsed: open.value } });
 }
 
@@ -54,7 +59,7 @@ async function onHeaderEnter() {
 <template>
   <div class="toggle">
     <div class="head">
-      <button type="button" class="caretbtn" :aria-expanded="open" aria-label="Toggle section" @click="toggleOpen">
+      <button type="button" class="caretbtn" data-read-ok :aria-expanded="open" aria-label="Toggle section" @click="toggleOpen">
         <span class="caret" :class="{ open }" aria-hidden="true"><AppIcon name="chevron-right" /></span>
       </button>
       <EditableText
@@ -91,7 +96,7 @@ async function onHeaderEnter() {
           @empty-backspace="removeItem(i)"
         />
       </li>
-      <li v-if="!items.length" class="addrow">
+      <li v-if="!items.length && !readOnly" class="addrow">
         <button class="additem" @click="addItem(-1)">+ Add a line</button>
       </li>
     </ul>

@@ -6,14 +6,14 @@ import { IS_MAC } from '@/utils/platform';
 const isTextTarget = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
 
-export function usePageHistory(noteId: Ref<string>) {
+export function usePageHistory(noteId: Ref<string>, locked: () => boolean = () => false) {
   const undoable = computed(() => canUndo(noteId.value));
   const redoable = computed(() => canRedo(noteId.value));
   const undoLabel = `Undo (${IS_MAC ? '⌘Z' : 'Ctrl+Z'})`;
   const redoLabel = `Redo (${IS_MAC ? '⌘⇧Z' : 'Ctrl+Y'})`;
 
   function onKey(e: KeyboardEvent) {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || locked()) return;
     const key = e.key.toLowerCase();
     const isUndo = key === 'z' && !e.shiftKey;
     const isRedo = (key === 'z' && e.shiftKey) || (key === 'y' && !e.metaKey);

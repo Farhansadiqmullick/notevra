@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Acts on the whole group: pinned top-right on desktop, bottom-centre on phones in thumb reach.
 import type { Mark } from '@/core/editor/marks';
+import AppIcon from '@/components/primitives/AppIcon.vue';
 
-defineProps<{ count: number; copied: boolean; canMark: boolean; boldOn: boolean; strikeOn: boolean }>();
-const emit = defineEmits<{ copy: []; duplicate: []; mark: [mark: Mark]; remove: []; done: [] }>();
+defineProps<{ count: number; copied: boolean; canMark: boolean; boldOn: boolean; strikeOn: boolean; canComment?: boolean }>();
+const emit = defineEmits<{ copy: []; duplicate: []; mark: [mark: Mark]; remove: []; done: []; comment: [] }>();
 </script>
 
 <template>
@@ -11,6 +12,7 @@ const emit = defineEmits<{ copy: []; duplicate: []; mark: [mark: Mark]; remove: 
     <span class="count">{{ count }}</span>
     <span class="lbl">selected</span>
     <span class="sep" />
+    <button v-if="canComment" class="cmt" @click="emit('comment')"><AppIcon name="comment" :size="12" /> Comment</button>
     <button @click="emit('copy')">{{ copied ? 'Copied ✓' : 'Copy' }}</button>
     <button @click="emit('duplicate')">Duplicate</button>
     <template v-if="canMark">
@@ -56,6 +58,7 @@ const emit = defineEmits<{ copy: []; duplicate: []; mark: [mark: Mark]; remove: 
 .seltoolbar button.danger:hover { background: var(--danger); border-color: var(--danger); }
 .seltoolbar button.ghost { background: none; border-color: transparent; color: rgba(255, 255, 255, 0.8); }
 .seltoolbar button.ghost:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.seltoolbar button.cmt { display: inline-flex; align-items: center; gap: 5px; }
 .seltoolbar button.mk { min-inline-size: 30px; padding: 5px 8px; font-size: 13px; }
 .seltoolbar button.mk.b { font-weight: 800; }
 .seltoolbar button.mk.s { text-decoration: line-through; }

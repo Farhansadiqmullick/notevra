@@ -17,7 +17,11 @@ import { ALL_PROPERTY_FIELDS, type PropertyField } from '@/core/editor/propertyF
 import { db, type BlockRow } from '@/core/db/schema';
 import { useLiveQuery } from '@/composables/useLiveQuery';
 import { useShortcutUndo } from '@/composables/useShortcutUndo';
+import { useReadOnly } from '@/composables/useReadOnly';
+import { useBlockComments } from './comments/useBlockComments';
 import AppIcon from '@/components/primitives/AppIcon.vue';
+import CommentMarker from './comments/CommentMarker.vue';
+import CommentThread from './comments/CommentThread.vue';
 
 /** block types that carry item properties worth editing (priority/due/assignee/tags) */
 const HAS_PROPS = ['task'];
@@ -30,6 +34,7 @@ const props = withDefaults(
   { propertyFields: () => ALL_PROPERTY_FIELDS },
 );
 const ui = useUiStore();
+const readOnly = useReadOnly();
 useShortcutUndo();
 
 // which blocks have earlier versions, in one query per page; History is hidden for the rest
@@ -50,12 +55,36 @@ const selectedInOrder = computed(() => order.value.filter((id) => selected.value
 const { copied, copySelection, duplicateSelection, pasteMenu, choosePaste } = useDocClipboard(props, selectedInOrder);
 const docRoot = ref<HTMLElement | null>(null);
 const { boldOn, strikeOn, canMark, markSelection } = useDocSelection(docRoot, props, order, selectedInOrder);
-const { hasSelection, onRowClick, onRowContextMenu, onTouchStart, clearHold, deleteSelection, selectOnly } =
-  useBlockSelect(props, order, selectedInOrder, copySelection);
-const { draggingId, overId, dropMode, touchPos, onDragStart, onDragOver, onDrop, onHandleTouchStart, endDrag } =
+const { comments, threadId, threadAnchor, threadComments, countOf, openThread, toggleThread, closeThread, addComment } =
+  useBlockComments(() => props.noteId, docRoot, order);
+
+// long-press: a guest comments on the line; an editor picks it, and moving the finger drags it
+const { hasSelection, heldId, onRowClick, onRowContextMenu, onTouchStart, clearHold, deleteSelection, selectOnly } =
+  useBlockSelect(props, order, selectedInOrder, copySelection, {
+    readOnly: (id) => {
+      if (!comments.enabled.value) return;
+      window.getSelection()?.removeAllRanges();
+      openThread(id);
+    },
+    drag: (b, x, y) => {
+      ui.clearSelection();
+      ui.setSelectMode(false);
+      startTouchDrag(b, x, y);
+    },
+  });
+const { draggingId, overId, dropMode, touchPos, onDragStart, onDragOver, onDrop, onHandleTouchStart, startTouchDrag, endDrag } =
   useBlockDrag(props, locked, selectedInOrder, clearHold);
 // edit mode (✎) dims every other block, so the arrows stay inside the one being edited
 useArrowNav(docRoot, () => locked.value);
+
+// the selection bar's Comment: one picked line, comments enabled
+const canCommentSelection = computed(() => comments.enabled.value && selected.value.length === 1);
+function commentOnSelection() {
+  const id = selected.value[0];
+  ui.clearSelection();
+  ui.setSelectMode(false);
+  if (id) openThread(id);
+}
 
 function copyOne(b: BlockRow) {
   ui.selectedBlockIds = [b.id];
@@ -89,7 +118,11 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocMouseDown));
 </script>
 
 <template>
-  <div ref="docRoot" class="doc-blocks" :class="{ 'edit-active': locked, 'select-mode': ui.selectMode, 'has-selection': hasSelection }">
+  <div
+    ref="docRoot"
+    class="doc-blocks"
+    :class="{ 'edit-active': locked, 'select-mode': ui.selectMode, 'has-selection': hasSelection, 'read-comment': readOnly && comments.enabled.value }"
+  >
     <div
       v-for="b in blocks"
       :key="b.id"
@@ -105,11 +138,13 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocMouseDown));
         editing: editingId === b.id,
         dimmed: locked && editingId !== b.id,
         selected: selected.includes(b.id),
+        commenting: threadId === b.id,
+        held: heldId === b.id,
       }"
-      @click="onRowClick(b, $event)"
-      @contextmenu="onRowContextMenu(b, $event)"
-      @dblclick="onRowDblClick(b)"
-      @touchstart.passive="onTouchStart(b)"
+      @click="readOnly || onRowClick(b, $event)"
+      @contextmenu="readOnly || onRowContextMenu(b, $event)"
+      @dblclick="readOnly || onRowDblClick(b)"
+      @touchstart.passive="onTouchStart(b, $event)"
       @touchend="clearHold"
       @touchmove="clearHold"
       @touchcancel="clearHold"
@@ -117,6 +152,7 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocMouseDown));
       @drop="onDrop(b, $event)"
     >
       <span
+        v-if="!readOnly"
         class="handle"
         :draggable="!locked"
         aria-label="Drag to reorder, or click to select (then Delete removes it)"
@@ -142,13 +178,32 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocMouseDown));
       </div>
 
       <BlockControls
-        v-if="!isBlank(b)"
+        v-if="!readOnly && !isBlank(b)"
         :block="b"
         :editing="editingId === b.id"
         :has-history="withHistory.has(b.id)"
         @copy="copyOne(b)"
       />
+      <CommentMarker
+        v-if="comments.enabled.value"
+        :count="countOf(b.id)"
+        :active="threadId === b.id"
+        @open="toggleThread(b.id)"
+      />
     </div>
+
+    <CommentThread
+      v-if="threadId && threadAnchor"
+      :key="threadId"
+      :comments="threadComments"
+      :anchor="threadAnchor"
+      :can-edit="comments.canEdit"
+      :can-delete="comments.canDelete"
+      @add="addComment"
+      @edit="comments.edit"
+      @remove="comments.remove"
+      @close="closeThread"
+    />
 
     <PasteMenu
       v-if="pasteMenu"
@@ -165,6 +220,8 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocMouseDown));
       :can-mark="canMark"
       :bold-on="boldOn"
       :strike-on="strikeOn"
+      :can-comment="canCommentSelection"
+      @comment="commentOnSelection"
       @copy="copySelection"
       @duplicate="duplicateSelection"
       @mark="markSelection"
@@ -207,6 +264,18 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocMouseDown));
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 .blk.selected .handle { opacity: 1; color: var(--accent); }
+/* the block whose comments are open */
+.blk.commenting {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
+}
+/* which line the margin's comment button belongs to: the button's own hover, and any hover on a page you only read */
+@media (hover: hover) {
+  .blk:has(> .cm:hover):not(.commenting),
+  .read-comment .blk:hover:not(.commenting) { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+}
+/* long-press: the row lifts, so the finger knows it can now drag it */
+.blk.held { transform: scale(1.012); background: var(--surface); box-shadow: 0 10px 24px -12px rgba(20, 20, 50, 0.35); z-index: 3; }
 .select-mode .blk { cursor: pointer; }
 .select-mode, .drag-selecting { user-select: none; }
 /* text selection inside blocks: softer than the system highlight */

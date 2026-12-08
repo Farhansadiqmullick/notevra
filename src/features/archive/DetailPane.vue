@@ -15,6 +15,7 @@ import { useDetailContent } from './useDetailContent';
 import ContentStarter from './ContentStarter.vue';
 import { useUiStore } from '@/stores/ui.store';
 import { useNoticeStore } from '@/stores/notice.store';
+import { useReadOnly } from '@/composables/useReadOnly';
 import { shortWhen, fullWhen } from '@/core/editor/snooze';
 import SnoozeMenu from '@/features/editor/SnoozeMenu.vue';
 import { useSnoozeShortcut } from '@/features/editor/useSnoozeShortcut';
@@ -120,7 +121,8 @@ function snooze(until: number | null) {
   if (props.block) blockService.snoozeBlock(props.block.id, until);
   menu.value = null;
 }
-useSnoozeShortcut(() => !!props.block, () => (menu.value = 'snooze'));
+const readOnly = useReadOnly();
+useSnoozeShortcut(() => !!props.block && !readOnly.value, () => (menu.value = 'snooze'));
 
 const { pinned, atCap, pinTitle, togglePin } = useTaskPin(() => props.block);
 
@@ -177,13 +179,14 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocDown));
         phone nobody needs told. Dropping the word buys the width back for Snooze / Move to…, which
         are the actions people came here for.
       -->
-      <button v-if="showBack" class="back" aria-label="Back to list" @click="emit('back')">
+      <button v-if="showBack" class="back" data-read-ok aria-label="Back to list" @click="emit('back')">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M15 18 9 12l6-6" />
         </svg>
       </button>
 
+      <template v-if="!readOnly">
       <!-- Snooze: sets a reminder time on the item (delivered once sync is on) -->
       <div class="menu-wrap">
         <BaseButton size="sm" variant="bordered" @click="menu = menu === 'snooze' ? null : 'snooze'">
@@ -214,18 +217,19 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocDown));
           <button class="danger" @click="moveToTrash">Trash</button>
         </div>
       </div>
+      </template>
 
       <div class="spacer" />
 
       <!-- Activity is reference info, not the main event: it lives behind an ⓘ instead of taking
            permanent space below the content the user actually writes. -->
       <div class="menu-wrap">
-        <button class="info" title="Activity & details" aria-label="Activity and details" @click="menu = menu === 'info' ? null : 'info'">ⓘ</button>
+        <button class="info" data-read-ok title="Activity & details" aria-label="Activity and details" @click="menu = menu === 'info' ? null : 'info'">ⓘ</button>
         <div v-if="menu === 'info'" class="menu wide">
           <div class="mlabel">ACTIVITY</div>
           <ActivityList :block-id="block.id" :limit="6" />
           <div class="mlabel">DETAILS</div>
-          <button class="histlink" @click="ui.openHistory(block.id); menu = null">↺ Version history</button>
+          <button v-if="!readOnly" class="histlink" @click="ui.openHistory(block.id); menu = null">↺ Version history</button>
           <div class="act-row muted">Version {{ block.version }} · saved locally</div>
         </div>
       </div>
@@ -250,7 +254,7 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocDown));
            Autosaves (like everywhere else) — Done just collapses the form. -->
       <div class="dethead">
         <span class="detlabel">DETAILS</span>
-        <button class="edit-toggle" @click="editing = !editing">
+        <button v-if="!readOnly" class="edit-toggle" @click="editing = !editing">
           <template v-if="editing"><span class="tick"><AppIcon name="check" /></span> Done</template>
           <template v-else>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -285,8 +289,8 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocDown));
       <div class="content" @paste="onContentPaste">
         <div class="detlabel">CONTENT</div>
         <SubtaskRow v-for="c in children" :key="c.id" :block="c" />
-        <ContentStarter v-if="!children.length" :key="block.id" :item="block" />
-        <div class="addrow">
+        <ContentStarter v-if="!children.length && !readOnly" :key="block.id" :item="block" />
+        <div v-if="!readOnly" class="addrow">
           <button class="addnote" @click="addNote">+ Write a line</button>
           <button class="addnote" @click="addSubtask">+ Add a subtask</button>
         </div>

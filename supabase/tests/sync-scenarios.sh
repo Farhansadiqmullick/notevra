@@ -423,6 +423,39 @@ is "though a member can still rename it" "ack" "$(echo "$OUT" | status 0)"
 OUT=$(rpc sync_push "{\"device\":\"browser-a\",\"ops\":[{\"id\":\"r2\",\"entity\":\"note\",\"entityId\":\"$NOTE2\",\"type\":\"DeleteNote\",\"version\":3,\"payload\":{}}]}")
 is "an admin can delete a page" "ack" "$(echo "$OUT" | status 0)"
 
+# Migration 0022: in a shared project only an admin restores; a member asks instead.
+OUT=$(rpc_as "$TOK2" sync_push "{\"device\":\"maya-laptop\",\"ops\":[{\"id\":\"rr1\",\"entity\":\"note\",\"entityId\":\"$NOTE2\",\"type\":\"RestoreNote\",\"version\":4,\"payload\":{\"deleted_at\":null}}]}")
+is "a member cannot restore a page in a shared project" "rejected" "$(echo "$OUT" | status 0)"
+is "and the refusal reads as a permission one" "True" \
+   "$(echo "$OUT" | python3 -c "import sys,json;print('permission denied' in (json.load(sys.stdin)[0].get('reason') or ''))")"
+is "the page stays deleted" "True" \
+   "$(curl -s "$API/rest/v1/notes?select=deleted_at&id=eq.$NOTE2" -H "apikey: $ANON" -H "Authorization: Bearer $TOK" </dev/null \
+      | python3 -c "import sys,json;print(json.load(sys.stdin)[0]['deleted_at'] is not None)")"
+
+restore_asks () { curl -s "$API/rest/v1/notifications?select=id,note_title&kind=eq.restore_requested&note_id=eq.$1" \
+  -H "apikey: $ANON" -H "Authorization: Bearer $TOK" </dev/null | python3 -c "import sys,json;print(len(json.load(sys.stdin)))"; }
+is "a member can ask the admin to restore it" "sent" "$(rpc_as "$TOK2" request_restore "{\"n\":\"$NOTE2\"}" | tr -d '"')"
+is "the admin is notified once" "1" "$(restore_asks "$NOTE2")"
+is "asking again while it is unread sends nothing new" "already_asked" "$(rpc_as "$TOK2" request_restore "{\"n\":\"$NOTE2\"}" | tr -d '"')"
+is "and the admin still has one" "1" "$(restore_asks "$NOTE2")"
+is "a live page cannot be asked about" "not_deleted" "$(rpc_as "$TOK2" request_restore "{\"n\":\"$NOTE\"}" | tr -d '"')"
+is "a stranger cannot ask" "not_found" "$(rpc_as "$TOK3" request_restore "{\"n\":\"$NOTE2\"}" | tr -d '"')"
+is "the member cannot read the admin's notification" "0" \
+   "$(curl -s "$API/rest/v1/notifications?select=id&kind=eq.restore_requested&note_id=eq.$NOTE2" -H "apikey: $ANON" -H "Authorization: Bearer $TOK2" </dev/null \
+      | python3 -c "import sys,json;print(len(json.load(sys.stdin)))")"
+
+OUT=$(rpc sync_push "{\"device\":\"browser-a\",\"ops\":[{\"id\":\"rr2\",\"entity\":\"note\",\"entityId\":\"$NOTE2\",\"type\":\"RestoreNote\",\"version\":4,\"payload\":{\"deleted_at\":null}}]}")
+is "the admin can restore it" "ack" "$(echo "$OUT" | status 0)"
+OUT=$(rpc sync_push "{\"device\":\"browser-a\",\"ops\":[{\"id\":\"rr3\",\"entity\":\"note\",\"entityId\":\"$NOTE2\",\"type\":\"DeleteNote\",\"version\":5,\"payload\":{}}]}")
+is "and delete it again" "ack" "$(echo "$OUT" | status 0)"
+
+SOLO=$(uuid)
+rpc sync_push "{\"device\":\"browser-a\",\"ops\":[
+  {\"id\":\"rs1\",\"entity\":\"note\",\"entityId\":\"$SOLO\",\"type\":\"CreateNote\",\"version\":1,\"payload\":{\"workspace_id\":\"$OUTSIDE\",\"title\":\"Solo\",\"type\":\"single\"}},
+  {\"id\":\"rs2\",\"entity\":\"note\",\"entityId\":\"$SOLO\",\"type\":\"DeleteNote\",\"version\":2,\"payload\":{}}]}" </dev/null > /dev/null
+OUT=$(rpc sync_push "{\"device\":\"browser-a\",\"ops\":[{\"id\":\"rs3\",\"entity\":\"note\",\"entityId\":\"$SOLO\",\"type\":\"RestoreNote\",\"version\":3,\"payload\":{\"deleted_at\":null}}]}")
+is "alone in a space, you restore your own page" "ack" "$(echo "$OUT" | status 0)"
+
 OUT=$(rpc_as "$TOK2" sync_push "{\"device\":\"maya-laptop\",\"ops\":[{\"id\":\"n5\",\"entity\":\"workspace\",\"entityId\":\"$WS\",\"type\":\"UpdateWorkspace\",\"version\":2,\"payload\":{\"name\":\"Renamed by Maya\"}}]}")
 is "a member's rename of the space is rejected, not acked" "rejected" "$(echo "$OUT" | status 0)"
 is "and the space keeps its name" "Personal" \

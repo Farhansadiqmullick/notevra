@@ -26,11 +26,14 @@ import AppIcon from '@/components/primitives/AppIcon.vue';
 import { usePageHistory } from '@/composables/usePageHistory';
 import { useArchiveKeys } from './useArchiveKeys';
 import { useArchiveInput } from './useArchiveInput';
+import { provideReadOnly, vReadOnly } from '@/composables/useReadOnly';
+import ReadOnlyChip from '@/features/editor/ReadOnlyChip.vue';
 
 const props = defineProps<{ noteId: string }>();
 const spaceName = useSpaceName(computed(() => props.noteId));
-const hist = usePageHistory(computed(() => props.noteId));
 const a = useArchive(props.noteId);
+const { readOnly, guest } = provideReadOnly(a.note);
+const hist = usePageHistory(computed(() => props.noteId), () => readOnly.value);
 
 // a search can hit a subtask or a line inside an item's Content; the list shows its top task
 async function topLevelOf(id: string): Promise<BlockRow | undefined> {
@@ -105,7 +108,7 @@ useArchiveKeys(drawnIds, () => a.selectedId.value, (id, mode) => {
 useArchiveInput(props.noteId, () => a.selectedId.value || null, (id) => {
   a.select(id);
   ui.setFocus(id);
-});
+}, () => readOnly.value);
 
 // a hit inside an item's Content: scroll to that line in the detail and flash it once
 async function flashLine(id: string) {
@@ -163,13 +166,14 @@ watchEffect(() => {
         repeated in the page's properties; the title is not repeated anywhere.
       -->
       <span class="typechip"><TypeGlyph type="archive" :size="12" /> Archive</span>
+      <ReadOnlyChip v-if="readOnly" />
       <TagChip v-for="t in noteTags" :key="t" :label="t" :role="roleFor(t, a.note.value?.workspaceId)" class="bar-tag" />
       <NotificationBell />
       <div class="spacer" />
       <!-- The ▦ Board / ▢ Page toggles were removed: only List exists, and a toggle that silently
            does nothing trains users to distrust the toolbar. Board returns as a real Kanban
            (grouped by status/priority) — design/dashboard-ux.md §6. -->
-      <div class="hist" role="group" aria-label="Undo and redo">
+      <div v-if="!readOnly" class="hist" role="group" aria-label="Undo and redo">
           <button class="histbtn" :disabled="!hist.undoable.value" :title="hist.undoLabel" :aria-label="hist.undoLabel" @click="hist.undo()"><AppIcon name="undo" /></button>
           <button class="histbtn" :disabled="!hist.redoable.value" :title="hist.redoLabel" :aria-label="hist.redoLabel" @click="hist.redo()"><AppIcon name="redo" /></button>
         </div>
@@ -178,21 +182,23 @@ watchEffect(() => {
       <div class="menu-wrap">
         <button class="more tap-target" title="Page actions" aria-label="Page actions" @click="pageActions.toggle()"><AppIcon name="more" /></button>
         <div v-if="pageActions.open.value" class="menu">
-          <button @click="pageActions.rename()">Rename…</button>
-          <span class="menu-label">Turn into</span>
-          <button @click="pageActions.changeType('single')">Blank page</button>
-          <button @click="pageActions.changeType('planning')">Planning</button>
-          <span class="menu-sep" />
-          <button @click="pageActions.archive()">Move to Archive</button>
-          <button @click="pageActions.duplicate()">Duplicate page</button>
+          <template v-if="!readOnly">
+            <button @click="pageActions.rename()">Rename…</button>
+            <span class="menu-label">Turn into</span>
+            <button @click="pageActions.changeType('single')">Blank page</button>
+            <button @click="pageActions.changeType('planning')">Planning</button>
+            <span class="menu-sep" />
+          </template>
+          <button v-if="!guest" @click="pageActions.archive()">Move to Archive</button>
+          <button v-if="!readOnly" @click="pageActions.duplicate()">Duplicate page</button>
           <button @click="pageActions.exportPage()">Export this page</button>
-          <button class="danger" @click="pageActions.remove()">Delete page</button>
+          <button v-if="!guest" class="danger" @click="pageActions.remove()">Delete page</button>
         </div>
       </div>
     </header>
 
     <!-- body -->
-    <div class="body">
+    <div v-read-only="readOnly" class="body">
       <ArchiveList
         v-if="!isNarrow || !detailOpen"
         ref="list"

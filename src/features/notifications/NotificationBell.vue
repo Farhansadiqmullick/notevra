@@ -1,23 +1,38 @@
 <script setup lang="ts">
 // Page-header bell: unread count, and a dropdown of recent notifications (same shape as Contents).
 import { nextTick, onUnmounted, ref, watch } from 'vue';
-import { useNotifications, describe } from '@/composables/useNotifications';
+import { useNotifications, describe, type AppNotification } from '@/composables/useNotifications';
 import { useAuthStore } from '@/stores/auth.store';
+import { useNotesStore } from '@/stores/notes.store';
+import { useNoticeStore } from '@/stores/notice.store';
+import { noteService } from '@/services/note.service';
 import { ago } from '@/utils/relativeTime';
 
 const auth = useAuthStore();
-const { items, unread, refresh, markAllRead, socialOn } = useNotifications();
+const notesStore = useNotesStore();
+const notices = useNoticeStore();
+const { items, unread, refresh, markRead, markAllRead, socialOn } = useNotifications();
+
+// a restore request is answerable while the page is still in this admin's Trash
+function restorable(n: AppNotification): boolean {
+  if (n.kind !== 'restore_requested' || !n.noteId) return false;
+  const note = notesStore.notes.find((x) => x.id === n.noteId);
+  return !!note?.deletedAt && notesStore.canAdministerPage(note.id);
+}
+
+async function restore(n: AppNotification) {
+  if (!n.noteId) return;
+  await noteService.restoreNote(n.noteId);
+  notices.info(`Restored “${n.noteTitle || 'Untitled'}”`);
+}
 
 const open = ref(false);
-// ids that were unread when the dropdown opened, so they stay highlighted while it is open
-const fresh = ref(new Set<string>());
 
+// opening only shows them; each one turns read when it is clicked
 function toggle() {
   if (open.value) return void (open.value = false);
-  fresh.value = new Set(items.value.filter((n) => !n.read).map((n) => n.id));
   open.value = true;
   void refresh();
-  void markAllRead();
 }
 
 function onDocMouseDown(e: MouseEvent) {
@@ -58,15 +73,30 @@ onUnmounted(() => {
     </button>
 
     <div v-if="open" class="menu" role="dialog" aria-label="Notifications">
-      <div class="menu-head">NOTIFICATIONS</div>
+      <div class="menu-head">
+        <span>NOTIFICATIONS</span>
+        <button v-if="unread" type="button" class="all-read" @click="markAllRead">Mark all read</button>
+      </div>
       <p v-if="!socialOn" class="empty">Notifications are off. Turn them on in Settings → Notifications.</p>
-      <p v-else-if="!items.length" class="empty">Nothing yet. Invitations and their answers show up here.</p>
+      <p v-else-if="!items.length" class="empty">Nothing yet. Invitations, their answers and restore requests show up here.</p>
       <ul v-else class="list">
-        <li v-for="n in items" :key="n.id" class="item" :class="{ fresh: fresh.has(n.id) }">
+        <li
+          v-for="n in items"
+          :key="n.id"
+          class="item"
+          :class="{ fresh: !n.read }"
+          role="button"
+          tabindex="0"
+          :aria-label="`${describe(n)}${n.read ? '' : ' (unread)'}`"
+          @click="markRead(n.id)"
+          @keydown.enter.self="markRead(n.id)"
+          @keydown.space.self.prevent="markRead(n.id)"
+        >
           <span class="dot" aria-hidden="true" />
           <div class="body">
             <p class="line">{{ describe(n) }}</p>
             <p class="when">{{ ago(n.at) }}</p>
+            <button v-if="restorable(n)" class="answer" @click="restore(n)">Restore</button>
           </div>
         </li>
       </ul>
@@ -90,14 +120,25 @@ onUnmounted(() => {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-item);
   box-shadow: var(--sh-pop, var(--sh-hairline)); padding: 8px;
 }
-.menu-head { font: 700 9.5px var(--font-ui); letter-spacing: 0.5px; color: var(--ink-faint); padding: 4px 8px 8px; }
+.menu-head { display: flex; align-items: center; justify-content: space-between; font: 700 9.5px var(--font-ui); letter-spacing: 0.5px; color: var(--ink-faint); padding: 4px 8px 8px; }
+.all-read { border: none; background: none; cursor: pointer; padding: 2px 4px; border-radius: 6px; font: 600 11px var(--font-ui); letter-spacing: 0; color: var(--accent-deep); }
+.all-read:hover { background: var(--accent-tint); }
 .empty { margin: 0; padding: 8px; font: 500 12px/1.6 var(--font-ui); color: var(--ink-faint); }
 .list { list-style: none; margin: 0; padding: 0; }
-.item { display: flex; gap: 9px; padding: 8px; border-radius: var(--r-row); }
+.item { display: flex; gap: 9px; padding: 8px; border-radius: var(--r-row); cursor: pointer; user-select: none; transition: background-color 140ms ease-out; }
+.item:hover { background: var(--surface-subtle); }
+.item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .item.fresh { background: var(--accent-tint); }
+.item.fresh:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.item.fresh .line { color: var(--ink-body); font-weight: 600; }
 .dot { flex: none; inline-size: 7px; block-size: 7px; margin-block-start: 6px; border-radius: 50%; background: transparent; }
 .item.fresh .dot { background: var(--accent); }
 .body { min-inline-size: 0; }
 .line { margin: 0; font: 500 12.5px/1.5 var(--font-ui); color: var(--ink-secondary); }
 .when { margin: 2px 0 0; font: 500 11px var(--font-ui); color: var(--ink-faint); }
+.answer {
+  margin-block-start: 6px; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface);
+  border-radius: var(--r-control); padding: 4px 10px; font: 600 11px var(--font-ui); color: var(--ink-secondary);
+}
+.answer:hover { border-color: var(--accent); color: var(--accent-deep); }
 </style>
