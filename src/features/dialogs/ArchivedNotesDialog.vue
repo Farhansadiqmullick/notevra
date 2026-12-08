@@ -9,14 +9,56 @@
  */
 import { ref, computed } from 'vue';
 import { useNotesStore } from '@/stores/notes.store';
+import { useNoticeStore } from '@/stores/notice.store';
 import { noteService } from '@/services/note.service';
 import { workspaceService } from '@/services/workspace.service';
+import { keepPrivateCopy, requestRestore, type RestoreAsk } from '@/services/memberTrash.service';
 import TypeGlyph from '@/components/primitives/TypeGlyph.vue';
 import AppIcon from '@/components/primitives/AppIcon.vue';
 
 const props = withDefaults(defineProps<{ initialTab?: 'archived' | 'trash' }>(), { initialTab: 'archived' });
 const emit = defineEmits<{ open: [id: string]; openTrashed: [id: string]; close: [] }>();
 const notesStore = useNotesStore();
+const notices = useNoticeStore();
+
+// a page an admin deleted from a shared project: a member may ask for it back, or keep a read-only copy
+const canRestore = (id: string) => notesStore.canAdministerPage(id);
+const busyId = ref<string | null>(null);
+
+const ASKED: Record<RestoreAsk, string> = {
+  sent: 'Asked the project’s admins to restore it',
+  already_asked: 'You’ve already asked; the admins haven’t seen it yet',
+  not_deleted: 'It has already been restored',
+  is_admin: 'You can restore this page yourself',
+  not_found: 'This page is no longer in the project',
+  offline: 'Couldn’t reach the server. Try again when you’re online',
+};
+
+async function askRestore(id: string) {
+  busyId.value = id;
+  try {
+    const result = await requestRestore(id);
+    notices.notify(ASKED[result], result === 'offline' ? 'warning' : 'info', 5000);
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function keepCopy(id: string) {
+  busyId.value = id;
+  try {
+    const copy = await keepPrivateCopy(id);
+    const lost = copy.missingImages ? ` ${copy.missingImages} image${copy.missingImages === 1 ? '' : 's'} couldn’t be fetched.` : '';
+    notices.notify(`Saved a private, read-only copy in Personal.${lost}`, 'info', 6000, {
+      label: 'Open',
+      run: () => emit('open', copy.id),
+    });
+  } catch {
+    notices.danger('Couldn’t make a copy of this page');
+  } finally {
+    busyId.value = null;
+  }
+}
 
 const tab = ref<'archived' | 'trash'>(props.initialTab);
 const confirmId = ref<string | null>(null);
@@ -51,10 +93,13 @@ async function purgeProject(id: string) {
 // projects first: purging one takes its pages with it, so they are not purged twice
 async function emptyAll() {
   for (const p of [...notesStore.trashedProjects]) await workspaceService.purgeProject(p.id);
-  for (const n of [...notesStore.trashedNotes]) await noteService.purgeNote(n.id);
+  for (const n of purgeable.value) await noteService.purgeNote(n.id);
   confirmAll.value = false;
 }
 const trashCount = computed(() => notesStore.archiveCounts.trash);
+// pages someone else's admin deleted stay until that admin deletes them forever
+const purgeable = computed(() => notesStore.trashedNotes.filter((n) => canRestore(n.id)));
+const emptyCount = computed(() => notesStore.trashedProjects.length + purgeable.value.length);
 const when = (ts?: number | null) => (ts ? new Date(ts).toLocaleDateString() : '');
 
 function switchTab(t: 'archived' | 'trash') {
@@ -128,10 +173,15 @@ function switchTab(t: 'archived' | 'trash') {
         <div v-for="n in notesStore.trashedNotes" :key="n.id" class="row">
           <TypeGlyph :type="n.type" :size="16" />
           <div class="who">
-            <button class="title" @click="emit('openTrashed', n.id)">{{ n.title }}</button>
-            <span class="when">Deleted {{ when(n.deletedAt) }}</span>
+            <button v-if="canRestore(n.id)" class="title" @click="emit('openTrashed', n.id)">{{ n.title }}</button>
+            <span v-else class="title as-text">{{ n.title }}</span>
+            <span class="when">Deleted {{ when(n.deletedAt) }}<template v-if="!canRestore(n.id)"> by an admin</template></span>
           </div>
-          <div class="actions" v-if="confirmId !== n.id">
+          <div class="actions" v-if="!canRestore(n.id)">
+            <button class="act" :disabled="busyId === n.id" @click="askRestore(n.id)">Ask to restore</button>
+            <button class="act" :disabled="busyId === n.id" title="A copy in Personal that only you can see, and only read" @click="keepCopy(n.id)">Keep a private copy</button>
+          </div>
+          <div class="actions" v-else-if="confirmId !== n.id">
             <button class="act" @click="restoreFromTrash(n.id)">Restore</button>
             <button class="act danger" @click="confirmId = n.id">Delete forever</button>
           </div>
@@ -143,12 +193,12 @@ function switchTab(t: 'archived' | 'trash') {
         </div>
       </div>
 
-      <footer v-if="tab === 'trash' && trashCount" class="foot">
+      <footer v-if="tab === 'trash' && emptyCount" class="foot">
         <template v-if="!confirmAll">
           <button class="empty-btn" @click="confirmAll = true">Empty trash</button>
         </template>
         <template v-else>
-          <span class="q">Delete all {{ trashCount }} permanently?</span>
+          <span class="q">Delete all {{ emptyCount }} permanently?</span>
           <button class="act" @click="confirmAll = false">Cancel</button>
           <button class="act yes" @click="emptyAll">Delete all</button>
         </template>
@@ -195,5 +245,6 @@ function switchTab(t: 'archived' | 'trash') {
 .act { border: 1px solid var(--border-strong); background: var(--surface); cursor: pointer; border-radius: var(--r-control); padding: 5px 10px; font: 600 11px var(--font-ui); color: var(--ink-muted); }
 .act:hover { border-color: var(--border-hover); color: var(--ink-body); }
 .act.danger { color: var(--danger); }
+.act:disabled { opacity: 0.5; cursor: default; }
 .act.yes { border: none; background: var(--danger); color: #fff; }
 </style>

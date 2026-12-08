@@ -1,6 +1,7 @@
 // Copy, duplicate and paste for BlockDocument.
 import { ref, nextTick, onMounted, onUnmounted, type ComputedRef } from 'vue';
 import { useUiStore } from '@/stores/ui.store';
+import { useReadOnly } from '@/composables/useReadOnly';
 import { blockService } from '@/services/block.service';
 import {
   toPlainText, toHtml, envelopeFromHtml, parseEnvelope, fromPlainText, CLIP_FORMAT, CLIP_VERSION, type ClipEnvelope,
@@ -28,6 +29,7 @@ export function useDocClipboard(
   selectedInOrder: ComputedRef<string[]>,
 ) {
   const ui = useUiStore();
+  const readOnly = useReadOnly();
   const notices = useNoticeStore();
   const log = logger.scoped('BlockDocument');
   const copied = ref(false);
@@ -84,6 +86,7 @@ export function useDocClipboard(
 
   // copied blocks paste as blocks even with the caret in a block; foreign text there pastes as text
   async function onPaste(e: ClipboardEvent) {
+    if (readOnly.value) return;
     const target = e.target as HTMLElement | null;
     const tag = target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.closest('.scrim')) return;

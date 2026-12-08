@@ -3,7 +3,8 @@
  * A contenteditable text field: text is set imperatively (no caret jumps), re-synced only when not
  * focused, and emitted as plain text. Painting, links and the caret helpers live in ./editable.
  */
-import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import { useReadOnly } from '@/composables/useReadOnly';
 import { useSlashMenu } from './useSlashMenu';
 import { activeMarks, type Mark } from '@/core/editor/marks';
 import { lineShortcut } from '@/core/editor/lineShortcuts';
@@ -40,6 +41,8 @@ const emit = defineEmits<{
 
 const el = ref<HTMLElement | null>(null);
 const emitInput = (text: string) => emit('input', text);
+const readOnly = useReadOnly();
+const canEdit = computed(() => props.editable && !readOnly.value);
 
 // marks are characters in the text (core/editor/marks.ts); the field stays `plaintext-only`
 const paint = useLivePaint(el, props, emitInput);
@@ -227,8 +230,8 @@ defineExpose({ focus, openSlash });
       :is="tag"
       ref="el"
       class="editable"
-      :class="{ inert: !editable, 'hide-mk': LIVE_MARKERS === 'hide' }"
-      :contenteditable="editable ? 'plaintext-only' : 'false'"
+      :class="{ inert: !canEdit, 'hide-mk': LIVE_MARKERS === 'hide' }"
+      :contenteditable="canEdit ? 'plaintext-only' : 'false'"
       :data-placeholder="placeholder"
       @input="onInput"
       @keydown="onKeydown"
@@ -246,7 +249,7 @@ defineExpose({ focus, openSlash });
     <LinkCard
       v-if="card"
       :card="card"
-      :editable="editable"
+      :editable="canEdit"
       :can-remove="cardIsMarkdown"
       @keep="keepCard"
       @leave="scheduleHide"

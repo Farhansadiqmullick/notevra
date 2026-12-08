@@ -20,6 +20,7 @@ import { blockService } from '@/services/block.service';
 import BlockDocument from '@/features/editor/BlockDocument.vue';
 import { shortcut } from '@/utils/platform';
 import DocOutline from '@/features/editor/DocOutline.vue';
+import CommentsPanel from '@/features/editor/comments/CommentsPanel.vue';
 import NoteTitle from '@/features/editor/NoteTitle.vue';
 import PropertiesRail from '@/features/editor/PropertiesRail.vue';
 import PropertyChips from '@/features/editor/PropertyChips.vue';
@@ -31,11 +32,14 @@ import TypeGlyph from '@/components/primitives/TypeGlyph.vue';
 import SyncDot from '@/components/primitives/SyncDot.vue';
 import AppIcon from '@/components/primitives/AppIcon.vue';
 import { usePageHistory } from '@/composables/usePageHistory';
+import { provideReadOnly, vReadOnly } from '@/composables/useReadOnly';
+import ReadOnlyChip from '@/features/editor/ReadOnlyChip.vue';
 
 const props = defineProps<{ noteId: string }>();
 const spaceName = useSpaceName(computed(() => props.noteId));
-const hist = usePageHistory(computed(() => props.noteId));
 const s = useSingle(props.noteId);
+const { readOnly, guest } = provideReadOnly(s.note);
+const hist = usePageHistory(computed(() => props.noteId), () => readOnly.value);
 const scroller = ref<HTMLElement | null>(null);
 useScrollMemory(props.noteId, scroller);
 const ui = useUiStore();
@@ -83,10 +87,12 @@ const railKey = shortcut('\\');
           <NoteTitle class="cr-cur" :note-id="noteId" :title="s.note.value?.title ?? ''" />
         </nav>
         <span class="typechip"><TypeGlyph type="single" :size="12" /> Blank</span>
+        <ReadOnlyChip v-if="readOnly" />
         <NotificationBell />
         <div class="spacer" />
         <DocOutline :note-id="noteId" />
-        <div class="hist" role="group" aria-label="Undo and redo">
+        <CommentsPanel :note-id="noteId" />
+        <div v-if="!readOnly" class="hist" role="group" aria-label="Undo and redo">
           <button class="histbtn" :disabled="!hist.undoable.value" :title="hist.undoLabel" :aria-label="hist.undoLabel" @click="hist.undo()"><AppIcon name="undo" /></button>
           <button class="histbtn" :disabled="!hist.redoable.value" :title="hist.redoLabel" :aria-label="hist.redoLabel" @click="hist.redo()"><AppIcon name="redo" /></button>
         </div>
@@ -104,15 +110,17 @@ const railKey = shortcut('\\');
         <div class="menu-wrap">
           <button class="more tap-target" title="Page actions" aria-label="Page actions" @click="pageActions.toggle()"><AppIcon name="more" /></button>
           <div v-if="pageActions.open.value" class="menu">
-            <button @click="pageActions.rename()">Rename…</button>
-            <span class="menu-label">Turn into</span>
-            <button @click="pageActions.changeType('planning')">Planning</button>
-            <button @click="pageActions.changeType('archive')">Archive list</button>
-            <span class="menu-sep" />
-            <button @click="pageActions.archive()">Move to Archive</button>
-            <button @click="pageActions.duplicate()">Duplicate page</button>
+            <template v-if="!readOnly">
+              <button @click="pageActions.rename()">Rename…</button>
+              <span class="menu-label">Turn into</span>
+              <button @click="pageActions.changeType('planning')">Planning</button>
+              <button @click="pageActions.changeType('archive')">Archive list</button>
+              <span class="menu-sep" />
+            </template>
+            <button v-if="!guest" @click="pageActions.archive()">Move to Archive</button>
+            <button v-if="!readOnly" @click="pageActions.duplicate()">Duplicate page</button>
             <button @click="pageActions.exportPage()">Export this page</button>
-            <button class="danger" @click="pageActions.remove()">Delete page</button>
+            <button v-if="!guest" class="danger" @click="pageActions.remove()">Delete page</button>
           </div>
         </div>
       </header>
@@ -120,7 +128,7 @@ const railKey = shortcut('\\');
       <!-- the SCROLL container is the whole content area, so the scrollbar sits at the
            properties edge; the reading column is centred inside it -->
       <div ref="scroller" class="docscroll">
-        <div class="doc">
+        <div v-read-only="readOnly" class="doc">
           <NoteTitle tag="h1" class="title" :note-id="noteId" :title="s.note.value?.title ?? ''" />
           <!-- while the rail is closed the page still shows what's set, and the strip opens it -->
           <div class="metarow">
@@ -128,7 +136,7 @@ const railKey = shortcut('\\');
             <span v-if="p.edited" class="edited">{{ p.edited }}</span>
           </div>
           <BlockDocument class="doc-body" :blocks="s.blocks.value" :note-id="noteId" />
-          <button class="addline" @click="addBlock"><span class="addline-ic" aria-hidden="true"><AppIcon name="plus" :size="12" /></span> Add a block <span class="addline-hint">or type /</span></button>
+          <button v-if="!readOnly" class="addline" @click="addBlock"><span class="addline-ic" aria-hidden="true"><AppIcon name="plus" :size="12" /></span> Add a block <span class="addline-hint">or type /</span></button>
         </div>
       </div>
     </div>

@@ -12,6 +12,9 @@
  */
 import Dexie, { type Table } from 'dexie';
 import type { PageType } from '@/types/models';
+import type { CommentRow } from './commentRow';
+
+export type { CommentRow };
 
 /* ---------- row shapes (the DB extends the UI models with sync fields) ---------- */
 
@@ -539,6 +542,7 @@ export class ModernTodoDB extends Dexie {
   blobs!: Table<BlobRow, string>;
   remote_images!: Table<RemoteImageRow, [string, string]>;
   image_purges!: Table<ImagePurgeRow, string>;
+  comments!: Table<CommentRow, string>;
 
   constructor() {
     super('modern_todo');
@@ -707,6 +711,11 @@ export class ModernTodoDB extends Dexie {
       blocks: 'id, noteId, parentBlock, position, updatedAt, dirty, type',
       remote_images: '[noteId+checksum], noteId',
       image_purges: 'key, noteId, at',
+    });
+
+    // v12 — comments on blocks; synced on their own by core/sync/commentSync.ts
+    this.version(12).stores({
+      comments: 'id, noteId, pending',
     });
   }
 }

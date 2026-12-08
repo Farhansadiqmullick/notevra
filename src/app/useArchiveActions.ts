@@ -45,6 +45,8 @@ export function useArchiveActions(fallbackAfterRemove: (id: string) => void) {
     ui.selectNote(id);
   }
   function openTrashedNote(id: string) {
+    // in a shared project only an admin brings a page back
+    if (!notesStore.canAdministerPage(id)) return notices.info('Only the project’s admins can restore this page');
     showArchive.value = false;
     noteService.restoreNote(id); // opening from Trash restores it — you can't work in a deleted page
     ui.selectNote(id);

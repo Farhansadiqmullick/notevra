@@ -3,7 +3,19 @@
 Every change someone using Notevra would notice. Newest first.
 Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [1.6.0] — 2026-12-08
+
+### Added
+- A page an admin deleted from a shared project shows in a member's Trash with two choices: **Ask to restore**, which notifies the project's admins, or **Keep a private copy**, which saves a read-only copy in Personal.
+- Admins see restore requests under 🔔, with a **Restore** button.
+- A private copy is marked "Private copy · read-only". You can read it, copy text from it, open and close its toggles, archive it or delete it, but not change it.
+- **Comments** on any block of a project page. Hover a line and click **Comment** in the right margin. On a phone, press and hold the line: a guest gets its comments straight away, and anyone else gets **Comment** in the selection bar. The block lights up and its comments open beside it, each with the person's name, role and time. Everyone in the project can comment, guests included. You can edit or delete your own comments, and an admin can delete any. Comments work offline and are sent when you're back online. Personal pages have no comments.
+- A **Comments** button at the top of Blank and Planning pages, with a count. It holds a **General** thread for the page as a whole, and lists every line that has comments. Click one to jump to the line with its comments open.
+- On a phone, press and hold a line, then move your finger to drag it. The line lifts when it's ready. Lift your finger without moving to just select it, as before.
+- A guest sees every page of the project as **View only · you can comment**. The first time, a short tip explains how to comment. Nothing on the page can be changed, and there's no New page, Pin, Move to Archive or Delete in that project, so nothing you do is thrown away at sync.
+
+### Changed
+- In a project shared with other people, only an admin can restore a deleted page. A page in your own Personal space, or in a project only you are in, you still restore yourself.
 
 ## [1.5.0] — 2026-12-08
 

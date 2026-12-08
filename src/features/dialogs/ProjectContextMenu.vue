@@ -12,7 +12,7 @@
  */
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 
-const props = defineProps<{ name: string; pages: number; x: number; y: number; canInvite?: boolean; manageable?: boolean }>();
+const props = defineProps<{ name: string; pages: number; x: number; y: number; canInvite?: boolean; manageable?: boolean; viewOnly?: boolean }>();
 const emit = defineEmits<{ rename: []; invite: []; delete: []; close: [] }>();
 
 const confirming = ref(false);
@@ -61,7 +61,11 @@ onUnmounted(() => {
     <p class="who">{{ name }}</p>
 
     <!-- a member: the server only lets admins rename, share or delete -->
-    <p v-if="!manageable" class="readonly">
+    <p v-if="viewOnly" class="readonly">
+      <strong>View only</strong>
+      You’re a guest here: you can read its pages. Only its admins can rename, share or delete it.
+    </p>
+    <p v-else-if="!manageable" class="readonly">
       <strong>Shared project</strong>
       You can add, edit and pin its pages. Only its admins can rename, share or delete it.
     </p>

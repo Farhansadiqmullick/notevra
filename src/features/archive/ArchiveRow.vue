@@ -12,6 +12,7 @@ import TagChip from '@/components/primitives/TagChip.vue';
 import EditableText from '@/components/primitives/EditableText.vue';
 import { useBlockEdit } from '@/composables/useBlockEdit';
 import { useTagColors } from '@/composables/useTagColors';
+import { useReadOnly } from '@/composables/useReadOnly';
 import { useUiStore } from '@/stores/ui.store';
 import type { BlockRow } from '@/core/db/schema';
 import { isPinned } from '@/services/pin.service';
@@ -23,6 +24,7 @@ const props = defineProps<{ block: BlockRow; selected?: boolean; marked?: boolea
 const emit = defineEmits<{ toggle: []; select: []; delete: []; mark: [e: MouseEvent] }>();
 const { save, addAfter, removeSelf, editable } = useBlockEdit(props.block.id, props.block.noteId);
 const ui = useUiStore();
+const readOnly = useReadOnly();
 const { roleForNote } = useTagColors();
 
 /**
@@ -161,7 +163,7 @@ const onPaste = (e: ClipboardEvent) => pasteIntoEmpty(e, props.block, markdownTo
       </div>
     </div>
     <span v-if="pinned" class="pin" title="Pinned" aria-label="Pinned"><AppIcon name="pin" /></span>
-    <div class="delwrap">
+    <div v-if="!readOnly" class="delwrap">
       <button class="del tap-target" title="Delete item" aria-label="Delete item" @click.stop="emit('delete')"><AppIcon name="trash" /></button>
     </div>
   </div>

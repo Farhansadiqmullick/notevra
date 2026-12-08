@@ -181,7 +181,8 @@ function clearHold() {
                 :title="g.manageable ? 'Double-click to rename' : undefined"
                 @dblclick.stop="startRename(g)"
               >{{ g.name }}</span>
-              <span v-if="g.shared" class="shared-tag" title="Someone else's project: you can add and edit pages; only its admins can rename, share or delete it">shared</span>
+              <span v-if="g.viewOnly" class="shared-tag" title="You're a guest in this project: you can read its pages">view only</span>
+              <span v-else-if="g.shared" class="shared-tag" title="Someone else's project: you can add and edit pages; only its admins can rename, share or delete it">shared</span>
             </button>
             <button
               v-if="canInvite && g.manageable"
@@ -195,8 +196,9 @@ function clearHold() {
                 <circle cx="6" cy="5.5" r="2.5" /><path d="M1.5 13.5c.6-2.3 2.3-3.5 4.5-3.5s3.9 1.2 4.5 3.5M12.5 5v5M10 7.5h5" />
               </svg>
             </button>
-            <!-- members may add pages (the server allows it); only admin actions are gated -->
+            <!-- members may add pages (the server allows it); guests may not -->
             <button
+              v-if="!g.viewOnly"
               type="button"
               class="add"
               :title="`New page in ${g.name}`"
@@ -227,7 +229,7 @@ function clearHold() {
                 <span v-if="n.pinned" class="pin" title="Pinned" aria-label="Pinned"><AppIcon name="pin" /></span>
               </button>
             </li>
-            <li v-if="!g.notes.length" class="empty">
+            <li v-if="!g.notes.length && !g.viewOnly" class="empty">
               <button type="button" class="empty-add" @click="emit('newPageIn', g.id)">+ Add a page</button>
             </li>
           </ul>

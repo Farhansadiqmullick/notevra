@@ -15,13 +15,19 @@ export function pastedItems(text: string, html?: string): ClipBlock[] {
 /**
  * @param anchor the selected item; new items go right after it, else at the end
  * @param open selects the new item and puts the caret in it
+ * @param locked true on a read-only page, where nothing typed or pasted makes an item
  */
-export function useArchiveInput(noteId: string, anchor: () => string | null, open: (id: string) => void) {
+export function useArchiveInput(
+  noteId: string,
+  anchor: () => string | null,
+  open: (id: string) => void,
+  locked: () => boolean = () => false,
+) {
   const ui = useUiStore();
   let typed: string | null = null; // keys that arrive while the new item is still being made
 
   function busyElsewhere(target: EventTarget | null): boolean {
-    if (ui.paletteOpen || ui.settingsOpen || document.querySelector('.scrim')) return true;
+    if (locked() || ui.paletteOpen || ui.settingsOpen || document.querySelector('.scrim')) return true;
     // a caret is on its way to a field: the key belongs there, not to a new item
     if (Date.now() - ui.focusAt < 400) return true;
     const t = target as HTMLElement | null;

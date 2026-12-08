@@ -54,6 +54,8 @@ export interface SidebarGroup {
    * administers — that one is theirs.
    */
   manageable?: boolean;
+  /** you're a guest here: read and comment, no new pages */
+  viewOnly?: boolean;
   /** the one PERSONAL fold — the sidebar draws it apart from the Projects section */
   personal?: boolean;
   notes: NoteRef[];

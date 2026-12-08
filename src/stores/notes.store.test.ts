@@ -148,6 +148,13 @@ describe('a project you created', () => {
     ]);
   });
 
+  it('is view only, shared and not manageable when you are a guest in it', () => {
+    const guest = ws('ws-guest', { name: 'Guest Space', kind: 'shared', role: 'guest' });
+    const g = sidebarGroups([account, project, guest], [])[2]!;
+    expect([g.viewOnly, g.shared, g.manageable]).toEqual([true, true, false]);
+    expect(sidebarGroups([account, project], [])[1]!.viewOnly).toBe(false);
+  });
+
   it('is hidden once you leave it, like any other space', () => {
     const left = ws('ws-gone', { name: 'Gone', kind: 'shared', role: 'admin', membership: 'left' });
     // sidebarGroups is handed `visibleWorkspaces`, which is where the filter lives — assert the

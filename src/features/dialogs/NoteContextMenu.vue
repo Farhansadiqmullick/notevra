@@ -7,7 +7,7 @@
  */
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 
-const props = defineProps<{ id: string; title: string; archived?: boolean; shared?: boolean; pinned?: boolean; x: number; y: number }>();
+const props = defineProps<{ id: string; title: string; archived?: boolean; shared?: boolean; viewOnly?: boolean; pinned?: boolean; x: number; y: number }>();
 const emit = defineEmits<{ open: []; togglePin: []; archive: []; unarchive: []; delete: []; close: [] }>();
 
 const confirming = ref(false);
@@ -46,12 +46,16 @@ const short = computed(() => (props.title.length > 28 ? props.title.slice(0, 27)
     <div class="mtitle">{{ short }}</div>
     <button class="mi" role="menuitem" @click="emit('open')">Open</button>
     <!-- members too: pinning only orders the sidebar; an archived page isn't in it -->
-    <button v-if="!archived" class="mi" role="menuitem" @click="emit('togglePin')">{{ pinned ? 'Unpin' : '📌 Pin to top' }}</button>
+    <button v-if="!archived && !viewOnly" class="mi" role="menuitem" @click="emit('togglePin')">{{ pinned ? 'Unpin' : '📌 Pin to top' }}</button>
 
     <!-- shared (group) workspace: the group owns these pages, so no archive/delete here -->
     <template v-if="shared">
       <div class="sep" />
-      <div class="readonly">
+      <div v-if="viewOnly" class="readonly">
+        <strong>View only</strong>
+        You’re a guest in this project: you can read this page.
+      </div>
+      <div v-else class="readonly">
         <strong>Shared space</strong>
         This page belongs to the group — it can’t be archived or deleted from here.
       </div>
