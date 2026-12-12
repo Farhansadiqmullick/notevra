@@ -7,8 +7,8 @@ import { useNoticeStore } from '@/stores/notice.store';
 import BaseButton from '@/components/primitives/BaseButton.vue';
 import { ago } from '@/utils/relativeTime';
 import {
-  listAgentTokens, createAgentToken, revokeAgentToken, tokenStatus,
-  type AgentToken, type AgentScope, type NewAgentToken,
+  listAgentTokens, createAgentToken, revokeAgentToken, tokenStatus, listAgentChanges,
+  type AgentToken, type AgentScope, type NewAgentToken, type AgentChange,
 } from '@/services/agentToken.service';
 import { AGENTS, agentSetup, mcpServerUrl, type AgentKind } from '@/services/agentSetup';
 
@@ -35,6 +35,30 @@ const agent = ref<AgentKind>('claude');
 const setup = computed(() => (fresh.value ? agentSetup(agent.value, mcpServerUrl(), fresh.value.token) : null));
 const setupCopied = ref(false);
 watch(agent, () => { setupCopied.value = false; });
+
+/** the token whose recent changes are open */
+const openChanges = ref<string | null>(null);
+const changes = ref<AgentChange[]>([]);
+const changesLoading = ref(false);
+const changesError = ref('');
+
+async function toggleChanges(id: string) {
+  if (openChanges.value === id) {
+    openChanges.value = null;
+    return;
+  }
+  openChanges.value = id;
+  changes.value = [];
+  changesError.value = '';
+  changesLoading.value = true;
+  try {
+    changes.value = await listAgentChanges(id);
+  } catch (e) {
+    changesError.value = e instanceof Error ? e.message : 'Couldn’t load what this agent changed.';
+  } finally {
+    changesLoading.value = false;
+  }
+}
 
 /** the token waiting on a second click to revoke */
 const confirming = ref<string | null>(null);
@@ -207,21 +231,29 @@ function detail(t: AgentToken): string {
       </div>
       <div v-else-if="!tokens.length" class="row"><span class="lbl val">No tokens yet.</span></div>
 
-      <div v-for="t in active" :key="t.id" class="row" data-testid="agent-token-row">
-        <span class="lbl">
-          {{ t.name }} <code class="prefix">{{ t.prefix }}…</code>
-          <span class="sublbl">{{ detail(t) }}</span>
-        </span>
-        <button class="link danger" @click="revoke(t)" @blur="confirming = null">
-          {{ confirming === t.id ? 'Click again to revoke' : 'Revoke' }}
-        </button>
-      </div>
-      <div v-for="t in inactive" :key="t.id" class="row off">
-        <span class="lbl">
-          {{ t.name }} <code class="prefix">{{ t.prefix }}…</code>
-          <span class="sublbl">{{ detail(t) }}</span>
-        </span>
-      </div>
+      <template v-for="t in [...active, ...inactive]" :key="t.id">
+        <div class="row" :class="{ off: tokenStatus(t) !== 'active' }" data-testid="agent-token-row">
+          <span class="lbl">
+            {{ t.name }} <code class="prefix">{{ t.prefix }}…</code>
+            <span class="sublbl">{{ detail(t) }}</span>
+          </span>
+          <button v-if="t.lastUsedAt" class="link" @click="toggleChanges(t.id)">
+            {{ openChanges === t.id ? 'Hide changes' : 'Recent changes' }}
+          </button>
+          <button v-if="tokenStatus(t) === 'active'" class="link danger" @click="revoke(t)" @blur="confirming = null">
+            {{ confirming === t.id ? 'Click again to revoke' : 'Revoke' }}
+          </button>
+        </div>
+        <!-- what this agent changed, from the server's log of every saved change -->
+        <ul v-if="openChanges === t.id" class="changes" data-testid="agent-changes">
+          <li v-if="changesLoading" class="muted">Loading…</li>
+          <li v-else-if="changesError" class="err">{{ changesError }}</li>
+          <li v-else-if="!changes.length" class="muted">No changes yet. This agent has only read.</li>
+          <template v-else>
+            <li v-for="(c, i) in changes" :key="i">{{ c.text }} <span class="muted">· {{ ago(c.at) }}</span></li>
+          </template>
+        </ul>
+      </template>
     </div>
 
     <p class="note">
@@ -243,6 +275,9 @@ function detail(t: AgentToken): string {
 }
 .prefix { font: 500 11px 'JetBrains Mono', ui-monospace, monospace; color: var(--ink-faint); margin-left: 6px; }
 .off { opacity: 0.55; }
+.changes { list-style: none; margin: 0 0 10px; padding: 8px 12px; background: var(--surface-sunken); border-radius: var(--r-control); }
+.changes li { font: 500 12px/1.7 var(--font-ui); color: var(--ink-body); }
+.changes .muted { color: var(--ink-faint); }
 .agents { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .agent {
   border: 1px solid var(--border); background: var(--surface); border-radius: var(--r-control);

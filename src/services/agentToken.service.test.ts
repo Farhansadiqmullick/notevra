@@ -10,7 +10,23 @@ vi.mock('@/core/auth/supabase', () => ({
   },
 }));
 
-const { listAgentTokens, createAgentToken, revokeAgentToken, tokenStatus } = await import('./agentToken.service');
+const { listAgentTokens, createAgentToken, revokeAgentToken, tokenStatus, describeChange } = await import('./agentToken.service');
+
+describe('describeChange', () => {
+  const d = (type: string, entity: string, payload: Record<string, unknown>) => describeChange({ type, entity, payload });
+  it('says what an agent did in a short line', () => {
+    expect(d('CreateWorkspace', 'workspace', { name: 'Launch', kind: 'shared' })).toBe('Created project “Launch”');
+    expect(d('CreateNote', 'note', { title: 'Week plan' })).toBe('Created page “Week plan”');
+    expect(d('UpdateNote', 'note', { title: 'Old', archived: true })).toBe('Archived page “Old”');
+    expect(d('DeleteNote', 'note', { title: 'Old' })).toBe('Moved page “Old” to Trash');
+    expect(d('RestoreNote', 'note', { title: 'Old' })).toBe('Restored page “Old”');
+    expect(d('CreateBlock', 'block', { type: 'task', text: 'Call Rahim' })).toBe('Created task “Call Rahim”');
+    expect(d('UpdateBlock', 'block', { type: 'task', text: 'Call Rahim' })).toBe('Changed task “Call Rahim”');
+    expect(d('DeleteBlock', 'block', { type: 'task', text: 'Call Rahim' })).toBe('Deleted task “Call Rahim”');
+    expect(d('CreateBlock', 'block', { type: 'textarea', text: 'Some notes' })).toBe('Created line “Some notes”');
+    expect(d('CreateNote', 'note', { title: '' })).toBe('Created page “Untitled”');
+  });
+});
 
 beforeEach(() => {
   rpc.mockReset();

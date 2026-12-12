@@ -92,6 +92,56 @@ export async function createAgentToken(name: string, scope: AgentScope, days: nu
   return { id: d.id, token: d.token, prefix: d.prefix, scope: d.scope, expiresAt: ms(d.expires_at) };
 }
 
+export interface AgentChange {
+  at: number;
+  /** "Created task “Call Rahim”" */
+  text: string;
+}
+
+interface ChangeRow {
+  type: string;
+  entity: string;
+  payload: { type?: string; text?: string | null; title?: string; name?: string; archived?: boolean; checked?: boolean } | null;
+  created_at: string;
+}
+
+/** One logged change as a short line. Block changes name tasks as tasks and anything else as a line. */
+export function describeChange(r: Pick<ChangeRow, 'type' | 'entity' | 'payload'>): string {
+  const p = r.payload ?? {};
+  const quote = (s: string | null | undefined) => `“${(s ?? '').trim().slice(0, 60) || 'Untitled'}”`;
+  if (r.entity === 'workspace') return `Created project ${quote(p.name)}`;
+  if (r.entity === 'note') {
+    const page = `page ${quote(p.title)}`;
+    if (r.type === 'CreateNote') return `Created ${page}`;
+    if (r.type === 'DeleteNote') return `Moved ${page} to Trash`;
+    if (r.type === 'RestoreNote') return `Restored ${page}`;
+    return p.archived ? `Archived ${page}` : `Changed ${page}`;
+  }
+  const what = `${p.type === 'task' ? 'task' : 'line'} ${quote(p.text)}`;
+  if (r.type === 'CreateBlock') return `Created ${what}`;
+  if (r.type === 'DeleteBlock') return `Deleted ${what}`;
+  if (r.type === 'RestoreBlock') return `Restored ${what}`;
+  return `Changed ${what}`;
+}
+
+/** What an agent did with this token, newest first: read from the server's change log. */
+export async function listAgentChanges(tokenId: string, limit = 10): Promise<AgentChange[]> {
+  const c = client();
+  const { data: who } = await c.auth.getUser();
+  const { data, error } = await c
+    .from('sync_ops')
+    .select('type, entity, payload, created_at')
+    .eq('actor_id', who.user?.id ?? '')
+    .eq('device_id', `agent:${tokenId}`)
+    .order('seq', { ascending: false })
+    .limit(limit);
+  if (error) {
+    log.warn('changes failed', { tokenId, detail: error.message });
+    throw new Error('Couldn’t load what this agent changed.');
+  }
+  return (data as ChangeRow[]).map((r) => ({ at: Date.parse(r.created_at), text: describeChange(r) }));
+}
+
 /** Revoke a token. The agent's next call is refused. */
 export async function revokeAgentToken(id: string): Promise<void> {
   const { data, error } = await client().rpc('revoke_agent_token', { token_id: id });

@@ -26,10 +26,15 @@ interface TokenHit {
   user_id: string;
   scope: AgentScope;
   name: string;
+  /** more than 60 requests in the last minute (agent_token_auth counts them) */
+  over_limit?: boolean;
 }
 
-/** The session for this token, or null when it is malformed, unknown, revoked or expired. */
-export async function authenticate(env: McpEnv, token: string, now = Date.now()): Promise<AgentSession | null> {
+/** Returned instead of a session when the token is over its request limit. */
+export const OVER_LIMIT = 'over_limit' as const;
+
+/** The session for this token; null when it is malformed, unknown, revoked or expired; OVER_LIMIT when it is busy. */
+export async function authenticate(env: McpEnv, token: string, now = Date.now()): Promise<AgentSession | typeof OVER_LIMIT | null> {
   if (!TOKEN_SHAPE.test(token) || !env.SUPABASE_JWT_SECRET) return null;
 
   const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/agent_token_auth`, {
@@ -40,6 +45,7 @@ export async function authenticate(env: McpEnv, token: string, now = Date.now())
   if (!res.ok) throw new Error(`token lookup failed: ${res.status}`);
   const [hit] = (await res.json()) as TokenHit[];
   if (!hit) return null;
+  if (hit.over_limit) return OVER_LIMIT;
 
   const jwt = await signAgentJwt(env.SUPABASE_JWT_SECRET, { userId: hit.user_id, tokenId: hit.token_id, scope: hit.scope }, now);
   const db = createClient(env.SUPABASE_URL, anonKey(env), {
