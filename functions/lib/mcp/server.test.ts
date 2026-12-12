@@ -1,0 +1,49 @@
+import { describe, it, expect } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { buildServer } from './server';
+import type { AgentSession } from './session';
+
+// just enough of a Supabase client for a profile lookup
+function fakeDb(displayName: string | null): SupabaseClient {
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
+    maybeSingle: async () => ({ data: displayName === null ? null : { display_name: displayName }, error: null }),
+  };
+  return { from: () => chain } as unknown as SupabaseClient;
+}
+
+async function connect(session: AgentSession) {
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await buildServer(session).connect(serverSide);
+  const client = new Client({ name: 'test', version: '1' });
+  await client.connect(clientSide);
+  return client;
+}
+
+const session = (over: Partial<AgentSession> = {}): AgentSession => ({
+  userId: 'u1', tokenId: 't1', tokenName: 'My Claude', scope: 'write', db: fakeDb('Anik'), ...over,
+});
+
+describe('MCP server', () => {
+  it('introduces itself as notevra', async () => {
+    const client = await connect(session());
+    expect(client.getServerVersion()?.name).toBe('notevra');
+  });
+
+  it('lists whoami as a read-only tool', async () => {
+    const { tools } = await (await connect(session())).listTools();
+    const whoami = tools.find((t) => t.name === 'whoami');
+    expect(whoami?.annotations?.readOnlyHint).toBe(true);
+  });
+
+  it('whoami says who the agent works as and what it may do', async () => {
+    const res = await (await connect(session())).callTool({ name: 'whoami', arguments: {} });
+    expect((res.content as { text: string }[])[0]!.text).toBe('Connected to Notevra as Anik, with the token “My Claude” (read and change).');
+
+    const ro = await (await connect(session({ scope: 'read', tokenName: 'Gemini', db: fakeDb(null) }))).callTool({ name: 'whoami', arguments: {} });
+    expect((ro.content as { text: string }[])[0]!.text).toBe('Connected to Notevra as your account, with the token “Gemini” (read only).');
+  });
+});
