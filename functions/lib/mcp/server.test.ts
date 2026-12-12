@@ -42,8 +42,9 @@ describe('MCP server', () => {
   it('lists every tool', async () => {
     const { tools } = await (await connect(session())).listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
-      'assign_task', 'complete_task', 'create_page', 'create_project', 'create_task', 'get_page',
-      'list_pages', 'list_projects', 'list_tasks', 'update_task', 'whoami',
+      'archive_page', 'archive_task', 'assign_task', 'complete_task', 'create_page', 'create_project', 'create_task',
+      'delete_page', 'delete_task', 'get_page', 'list_pages', 'list_projects', 'list_tasks', 'restore_page',
+      'restore_task', 'update_task', 'whoami',
     ]);
   });
 
@@ -53,6 +54,9 @@ describe('MCP server', () => {
       ['create_project', { name: 'X' }], ['create_page', { title: 'Y', project_id: 'p1' }],
       ['create_task', { page_id: 'n1', text: 'Z' }], ['update_task', { task_id: 't1', text: 'Z' }],
       ['complete_task', { task_id: 't1' }], ['assign_task', { task_id: 't1', assignee: 'me' }],
+      ['archive_task', { task_id: 't1' }], ['delete_task', { task_id: 't1' }],
+      ['archive_page', { page_id: 'n1' }], ['delete_page', { page_id: 'n1' }],
+      ['restore_task', { task_id: 't1' }], ['restore_page', { page_id: 'n1' }],
     ] as const) {
       const res = await client.callTool({ name, arguments: args });
       expect(res.isError).toBe(true);
