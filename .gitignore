@@ -10,6 +10,9 @@ coverage
 .env.*
 !.env.example
 .dev.vars
+supabase/signing_keys*.json
+*.jwk
+*.pem
 SUPABASE_PRODUCTION.md
 
 # Local caches and tool state

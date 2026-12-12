@@ -5,8 +5,8 @@ import { openNote } from './helpers';
 // Comments and guest view-only, with accounts and a project made for this run alone and deleted afterwards.
 // Never the seeded Ada/Gus: a browser signed in as them would pick the project up, then keep it once it's deleted here.
 const API = 'http://127.0.0.1:54321';
-const ANON =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0';
+// the Supabase CLI's fixed local publishable key
+const ANON = process.env.SUPABASE_ANON_KEY ?? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH';
 const PSQL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const PASSWORD = 'devpass123';
 const RUN = Date.now();

@@ -5,8 +5,8 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 
 const API = process.env.SUPABASE_API_URL ?? 'http://127.0.0.1:54321';
 const MCP = process.env.MCP_URL ?? 'http://127.0.0.1:8788/mcp';
-// the Supabase CLI's fixed local anon key, the same on every machine
-const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0';
+// the Supabase CLI's fixed local publishable key
+const ANON = process.env.SUPABASE_ANON_KEY ?? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH';
 
 let pass = 0;
 let fail = 0;

@@ -1,5 +1,4 @@
-// Agent tokens for the MCP server: read the token off a request, hash it the way the database does,
-// and sign the short-lived JWT that lets the server talk to Supabase as the token's owner.
+// Agent tokens for the MCP server: read, hash, and sign the short-lived JWT that acts as the owner.
 
 /** What create_agent_token makes: nvt_ and 64 hex characters. Anything else is refused unread. */
 export const TOKEN_SHAPE = /^nvt_[a-f0-9]{64}$/;
@@ -27,17 +26,32 @@ const b64url = (bytes: Uint8Array): string => {
 };
 const b64json = (o: unknown) => b64url(new TextEncoder().encode(JSON.stringify(o)));
 
+export type SigningKey = JsonWebKey & { kid: string };
+
+/** The ES256 private key from SUPABASE_JWT_PRIVATE_JWK, or null when it is missing or not one. */
+export function parseSigningKey(raw: string | undefined): SigningKey | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    // a pasted signing_keys.json is an array of one key
+    const jwk = Array.isArray(parsed) ? parsed[0] : parsed;
+    return jwk?.kty === 'EC' && jwk.crv === 'P-256' && jwk.d && jwk.kid ? jwk : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * A Supabase JWT for the token's owner, signed with the project's JWT secret (HS256).
+ * A Supabase JWT for the token's owner, signed ES256 with the project's imported signing key.
  * `agent_token_id` marks it as an agent call: the database then refuses token management to it.
  */
 export async function signAgentJwt(
-  secret: string,
+  jwk: SigningKey,
   who: { userId: string; tokenId: string; scope: AgentScope },
   now = Date.now(),
 ): Promise<string> {
   const iat = Math.floor(now / 1000);
-  const head = b64json({ alg: 'HS256', typ: 'JWT' });
+  const head = b64json({ alg: 'ES256', typ: 'JWT', kid: jwk.kid });
   const body = b64json({
     sub: who.userId,
     role: 'authenticated',
@@ -47,7 +61,9 @@ export async function signAgentJwt(
     agent_token_id: who.tokenId,
     agent_scope: who.scope,
   });
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${head}.${body}`));
+  const { kty, crv, x, y, d } = jwk;
+  const key = await crypto.subtle.importKey('jwk', { kty, crv, x, y, d }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  // WebCrypto returns ECDSA as raw r||s, which is already the JWS format
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(`${head}.${body}`));
   return `${head}.${body}.${b64url(new Uint8Array(sig))}`;
 }
