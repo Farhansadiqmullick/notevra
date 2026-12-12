@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer]
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-13
+
 ### Added
 - **Connect an AI agent.** Claude, GitHub Copilot, Gemini and Codex can now work in Notevra for you through its MCP server: list projects, pages and tasks, read a page, create projects, pages and tasks, edit, tick and assign tasks, archive, and move things to Trash and back.
 - **Settings → Connected agents**: create a token (read only or read and change, with an expiry date), copy a ready setup for your agent, see when each token was last used and what its agent changed, and revoke a token at any time.
