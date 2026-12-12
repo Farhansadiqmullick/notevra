@@ -10,6 +10,7 @@ import {
   listAgentTokens, createAgentToken, revokeAgentToken, tokenStatus,
   type AgentToken, type AgentScope, type NewAgentToken,
 } from '@/services/agentToken.service';
+import { AGENTS, agentSetup, mcpServerUrl, type AgentKind } from '@/services/agentSetup';
 
 const auth = useAuthStore();
 const ui = useUiStore();
@@ -28,6 +29,12 @@ const createError = ref('');
 /** the token just made: shown once, until the person dismisses it */
 const fresh = ref<NewAgentToken | null>(null);
 const copied = ref(false);
+
+/** which agent's setup is showing for the fresh token */
+const agent = ref<AgentKind>('claude');
+const setup = computed(() => (fresh.value ? agentSetup(agent.value, mcpServerUrl(), fresh.value.token) : null));
+const setupCopied = ref(false);
+watch(agent, () => { setupCopied.value = false; });
 
 /** the token waiting on a second click to revoke */
 const confirming = ref<string | null>(null);
@@ -76,6 +83,16 @@ async function copy() {
     copied.value = true;
   } catch {
     notice.danger('Couldn’t copy. Select the token and copy it by hand.', 0);
+  }
+}
+
+async function copySetup() {
+  if (!setup.value) return;
+  try {
+    await navigator.clipboard.writeText(setup.value.text);
+    setupCopied.value = true;
+  } catch {
+    notice.danger('Couldn’t copy. Select the setup and copy it by hand.', 0);
   }
 }
 
@@ -129,10 +146,24 @@ function detail(t: AgentToken): string {
         <code class="token" data-testid="agent-token-value">{{ fresh.token }}</code>
         <BaseButton size="sm" variant="primary" @click="copy">{{ copied ? 'Copied ✓' : 'Copy' }}</BaseButton>
       </div>
-      <div class="row">
-        <span class="lbl"><span class="sublbl">Paste it into your agent’s settings with the Notevra server address.</span></span>
-        <BaseButton size="sm" variant="bordered" @click="fresh = null">Done</BaseButton>
+
+      <!-- the easy way: a ready setup for the person's agent, with the address and token filled in -->
+      <div class="sec-title">Connect your agent</div>
+      <div class="agents" role="tablist">
+        <button
+          v-for="a in AGENTS" :key="a.id" class="agent" :class="{ on: agent === a.id }"
+          role="tab" :aria-selected="agent === a.id" @click="agent = a.id"
+        >{{ a.label }}</button>
       </div>
+      <template v-if="setup">
+        <p class="where">{{ setup.where }}</p>
+        <pre class="setup" data-testid="agent-setup">{{ setup.text }}</pre>
+        <div class="row">
+          <span class="lbl"><span class="sublbl">Then ask your agent: “Check my Notevra connection.”</span></span>
+          <BaseButton size="sm" variant="primary" @click="copySetup">{{ setupCopied ? 'Copied ✓' : 'Copy setup' }}</BaseButton>
+          <BaseButton size="sm" variant="bordered" @click="fresh = null">Done</BaseButton>
+        </div>
+      </template>
     </div>
 
     <!-- make a token -->
@@ -212,4 +243,16 @@ function detail(t: AgentToken): string {
 }
 .prefix { font: 500 11px 'JetBrains Mono', ui-monospace, monospace; color: var(--ink-faint); margin-left: 6px; }
 .off { opacity: 0.55; }
+.agents { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.agent {
+  border: 1px solid var(--border); background: var(--surface); border-radius: var(--r-control);
+  padding: 5px 10px; cursor: pointer; font: 600 11.5px var(--font-ui); color: var(--ink-secondary);
+}
+.agent.on { background: var(--accent-tint); border-color: var(--accent); color: var(--accent-deep); }
+.where { font: 500 12px var(--font-ui); color: var(--ink-muted); margin: 0 0 8px; }
+.setup {
+  margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all;
+  font: 500 11.5px/1.5 'JetBrains Mono', ui-monospace, monospace; color: var(--ink-body);
+  background: var(--surface-sunken); border: 1px solid var(--border); border-radius: var(--r-control); padding: 10px 12px;
+}
 </style>
