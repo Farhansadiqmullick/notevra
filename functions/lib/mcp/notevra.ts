@@ -16,20 +16,24 @@ export interface Project { id: string; name: string; kind: ProjectKind; role: Ro
 export interface PageSummary { id: string; title: string; type: PageType; updatedAt: string }
 export interface Page extends PageSummary { projectId: string; blocks: { id: string; type: string; text: string; checked: boolean; parent: string | null }[] }
 
-interface Op { id: string; entity: 'workspace' | 'note' | 'block'; entityId: string; type: string; version: number; payload: Record<string, unknown> }
+export interface Op { id: string; entity: 'workspace' | 'note' | 'block'; entityId: string; type: string; version: number; payload: Record<string, unknown> }
 interface Outcome { id: string; status: string; reason?: string }
 
 export class NotevraError extends Error {}
+/** Someone changed the same thing at the same moment: read it again and retry. */
+export class ConflictError extends NotevraError {}
 
-function fail(what: string, error: { message: string } | null): never {
+export function fail(what: string, error: { message: string } | null): never {
   throw new NotevraError(`${what}: ${error?.message ?? 'unknown error'}`);
 }
 
 /** Save ops the way the app does. Throws with the database's reason when any is refused. */
-async function push(db: SupabaseClient, device: string, ops: Op[]): Promise<void> {
+export async function push(db: SupabaseClient, device: string, ops: Op[]): Promise<void> {
   const { data, error } = await db.rpc('sync_push', { device, ops });
   if (error) fail('Notevra refused the change', error);
   const bad = (data as Outcome[]).find((o) => o.status !== 'ack');
+  if (bad?.status === 'conflict') throw new ConflictError('It was changed somewhere else at the same moment.');
+  if (bad?.status === 'deleted') throw new NotevraError('Notevra refused the change: it is in the Trash.');
   if (bad) throw new NotevraError(`Notevra refused the change: ${bad.reason ?? bad.status}`);
 }
 

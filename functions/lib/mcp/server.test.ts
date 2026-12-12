@@ -39,14 +39,21 @@ describe('MCP server', () => {
     expect(whoami?.annotations?.readOnlyHint).toBe(true);
   });
 
-  it('lists the step 5 tools', async () => {
+  it('lists every tool', async () => {
     const { tools } = await (await connect(session())).listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(['create_page', 'create_project', 'get_page', 'list_pages', 'list_projects', 'whoami']);
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      'assign_task', 'complete_task', 'create_page', 'create_project', 'create_task', 'get_page',
+      'list_pages', 'list_projects', 'list_tasks', 'update_task', 'whoami',
+    ]);
   });
 
-  it('a read-only token can’t create anything', async () => {
+  it('a read-only token can’t change anything', async () => {
     const client = await connect(session({ scope: 'read' }));
-    for (const [name, args] of [['create_project', { name: 'X' }], ['create_page', { title: 'Y', project_id: 'p1' }]] as const) {
+    for (const [name, args] of [
+      ['create_project', { name: 'X' }], ['create_page', { title: 'Y', project_id: 'p1' }],
+      ['create_task', { page_id: 'n1', text: 'Z' }], ['update_task', { task_id: 't1', text: 'Z' }],
+      ['complete_task', { task_id: 't1' }], ['assign_task', { task_id: 't1', assignee: 'me' }],
+    ] as const) {
       const res = await client.callTool({ name, arguments: args });
       expect(res.isError).toBe(true);
       expect((res.content as { text: string }[])[0]!.text).toContain('read only');
