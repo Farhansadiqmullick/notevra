@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // Connected agents: make, copy and revoke the tokens an AI agent uses to work in Notevra over MCP.
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useAuthStore } from '@/stores/auth.store';
 import { useUiStore } from '@/stores/ui.store';
 import { useNoticeStore } from '@/stores/notice.store';
 import BaseButton from '@/components/primitives/BaseButton.vue';
 import { ago } from '@/utils/relativeTime';
 import {
-  listAgentTokens, createAgentToken, revokeAgentToken, tokenStatus, listAgentChanges,
+  listAgentTokens, createAgentToken, revokeAgentToken, tokenStatus, listAgentChanges, isActiveNow, agentLabel,
   type AgentToken, type AgentScope, type NewAgentToken, type AgentChange,
 } from '@/services/agentToken.service';
 import { AGENTS, agentSetup, mcpServerUrl, type AgentKind } from '@/services/agentSetup';
@@ -80,6 +80,17 @@ async function load() {
 }
 
 watch(() => auth.signedIn, (on) => { if (on) void load(); else tokens.value = []; }, { immediate: true });
+
+// keep Active now current while the page is open
+const now = ref(Date.now());
+let timer: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  timer = setInterval(() => {
+    now.value = Date.now();
+    if (auth.signedIn && !creating.value) void load();
+  }, 30_000);
+});
+onBeforeUnmount(() => clearInterval(timer));
 
 async function create() {
   createError.value = '';
@@ -192,7 +203,7 @@ function detail(t: AgentToken): string {
 
     <!-- make a token -->
     <div class="card">
-      <div class="sec-title">New token</div>
+      <div class="sec-title">Connect a new agent</div>
       <div class="row">
         <span class="lbl">Name<span class="sublbl">so you can tell your tokens apart</span></span>
         <input v-model="name" class="inp" maxlength="60" placeholder="Claude on my laptop" @keydown.enter="create" />
@@ -223,19 +234,20 @@ function detail(t: AgentToken): string {
 
     <!-- your tokens -->
     <div class="card">
-      <div class="sec-title">Your tokens</div>
+      <div class="sec-title">Your agents</div>
       <div v-if="loading && !tokens.length" class="row"><span class="lbl val">Loading…</span></div>
       <div v-else-if="loadError" class="row">
         <span class="lbl"><span class="err">{{ loadError }}</span></span>
         <BaseButton size="sm" variant="bordered" @click="load">Try again</BaseButton>
       </div>
-      <div v-else-if="!tokens.length" class="row"><span class="lbl val">No tokens yet.</span></div>
+      <div v-else-if="!tokens.length" class="row"><span class="lbl val">No agents yet. Create a token above to connect one.</span></div>
 
       <template v-for="t in [...active, ...inactive]" :key="t.id">
         <div class="row" :class="{ off: tokenStatus(t) !== 'active' }" data-testid="agent-token-row">
           <span class="lbl">
+            <span v-if="isActiveNow(t, now)" class="live" title="Used in the last 5 minutes"><span class="dot" />Active now</span>
             {{ t.name }} <code class="prefix">{{ t.prefix }}…</code>
-            <span class="sublbl">{{ detail(t) }}</span>
+            <span class="sublbl">{{ agentLabel(t.clientName) ? `${agentLabel(t.clientName)} · ` : '' }}{{ detail(t) }}</span>
           </span>
           <button v-if="t.lastUsedAt" class="link" @click="toggleChanges(t.id)">
             {{ openChanges === t.id ? 'Hide changes' : 'Recent changes' }}
@@ -275,6 +287,8 @@ function detail(t: AgentToken): string {
 }
 .prefix { font: 500 11px 'JetBrains Mono', ui-monospace, monospace; color: var(--ink-faint); margin-left: 6px; }
 .off { opacity: 0.55; }
+.live { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; font: 700 10.5px var(--font-ui); color: var(--success-deep); }
+.dot { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--success-deep); }
 .changes { list-style: none; margin: 0 0 10px; padding: 8px 12px; background: var(--surface-sunken); border-radius: var(--r-control); }
 .changes li { font: 500 12px/1.7 var(--font-ui); color: var(--ink-body); }
 .changes .muted { color: var(--ink-faint); }

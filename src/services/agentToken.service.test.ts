@@ -10,7 +10,27 @@ vi.mock('@/core/auth/supabase', () => ({
   },
 }));
 
-const { listAgentTokens, createAgentToken, revokeAgentToken, tokenStatus, describeChange } = await import('./agentToken.service');
+const { listAgentTokens, createAgentToken, revokeAgentToken, tokenStatus, describeChange, isActiveNow, agentLabel } = await import('./agentToken.service');
+
+describe('connected agents', () => {
+  it('names the agents people know', () => {
+    expect(agentLabel('claude-code')).toBe('Claude Code');
+    expect(agentLabel('Visual Studio Code')).toBe('VS Code (Copilot)');
+    expect(agentLabel('gemini-cli-mcp-client')).toBe('Gemini CLI');
+    expect(agentLabel('codex-mcp-client')).toBe('Codex');
+    expect(agentLabel('my-own-bot')).toBe('my-own-bot');
+    expect(agentLabel(null)).toBeNull();
+  });
+
+  it('is active now only when used in the last 5 minutes and not revoked or expired', () => {
+    const now = 10 * 60 * 1000;
+    const t = { lastUsedAt: now - 60_000, revokedAt: null, expiresAt: null };
+    expect(isActiveNow(t, now)).toBe(true);
+    expect(isActiveNow({ ...t, lastUsedAt: now - 6 * 60_000 }, now)).toBe(false);
+    expect(isActiveNow({ ...t, lastUsedAt: null }, now)).toBe(false);
+    expect(isActiveNow({ ...t, revokedAt: now - 1 }, now)).toBe(false);
+  });
+});
 
 describe('describeChange', () => {
   const d = (type: string, entity: string, payload: Record<string, unknown>) => describeChange({ type, entity, payload });

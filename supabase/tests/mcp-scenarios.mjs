@@ -58,6 +58,8 @@ ok('a made-up token is refused', (await status(`Bearer nvt_${'0'.repeat(64)}`)) 
 ok('a normal sign-in is not an agent token', (await status(`Bearer ${owner.jwt}`)) === 401);
 const A = await agent(owner);
 ok('whoami names the token and access', /read and change/.test((await call(A, 'whoami')).t));
+const [named] = await (await fetch(`${API}/rest/v1/agent_tokens?select=client_name,last_used_at&order=created_at.desc&limit=1`, { headers: H(owner.jwt) })).json();
+ok('the token records which agent connected, for Active now', named?.client_name === 'mcp-scenarios' && !!named.last_used_at, JSON.stringify(named));
 
 console.log('Projects and pages');
 const pid = idOf((await call(A, 'create_project', { name: 'Launch' })).t);
