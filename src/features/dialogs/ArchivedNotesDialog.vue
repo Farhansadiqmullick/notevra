@@ -13,6 +13,7 @@ import { useNoticeStore } from '@/stores/notice.store';
 import { noteService } from '@/services/note.service';
 import { workspaceService } from '@/services/workspace.service';
 import { keepPrivateCopy, requestRestore, type RestoreAsk } from '@/services/memberTrash.service';
+import { usePagedList } from '@/composables/usePagedList';
 import TypeGlyph from '@/components/primitives/TypeGlyph.vue';
 import AppIcon from '@/components/primitives/AppIcon.vue';
 
@@ -102,10 +103,16 @@ const purgeable = computed(() => notesStore.trashedNotes.filter((n) => canRestor
 const emptyCount = computed(() => notesStore.trashedProjects.length + purgeable.value.length);
 const when = (ts?: number | null) => (ts ? new Date(ts).toLocaleDateString() : '');
 
+// trashed projects are few and stay above the pages, so only the page lists are paged
+const { visible: archivedShown, hasMore: archivedMore, reset: resetArchived, sentinel: archivedEnd } = usePagedList(() => notesStore.archivedNotes);
+const { visible: trashedShown, hasMore: trashedMore, reset: resetTrashed, sentinel: trashedEnd } = usePagedList(() => notesStore.trashedNotes);
+
 function switchTab(t: 'archived' | 'trash') {
   tab.value = t;
   confirmId.value = null;
   confirmAll.value = false;
+  resetArchived();
+  resetTrashed();
 }
 </script>
 
@@ -132,7 +139,7 @@ function switchTab(t: 'archived' | 'trash') {
       <!-- ARCHIVED -->
       <div v-if="tab === 'archived'" class="list">
         <div v-if="!notesStore.archivedNotes.length" class="empty">Nothing archived yet.</div>
-        <div v-for="n in notesStore.archivedNotes" :key="n.id" class="row">
+        <div v-for="n in archivedShown" :key="n.id" class="row">
           <TypeGlyph :type="n.type" :size="16" />
           <button class="title" @click="emit('open', n.id)">{{ n.title }}</button>
           <div class="actions" v-if="confirmId !== n.id">
@@ -145,6 +152,7 @@ function switchTab(t: 'archived' | 'trash') {
             <button class="act yes" @click="del(n.id)">Delete</button>
           </div>
         </div>
+        <div v-if="archivedMore" ref="archivedEnd" class="more" aria-hidden="true" />
       </div>
 
       <!-- TRASH -->
@@ -170,7 +178,7 @@ function switchTab(t: 'archived' | 'trash') {
           </div>
         </div>
 
-        <div v-for="n in notesStore.trashedNotes" :key="n.id" class="row">
+        <div v-for="n in trashedShown" :key="n.id" class="row">
           <TypeGlyph :type="n.type" :size="16" />
           <div class="who">
             <button v-if="canRestore(n.id)" class="title" @click="emit('openTrashed', n.id)">{{ n.title }}</button>
@@ -191,6 +199,7 @@ function switchTab(t: 'archived' | 'trash') {
             <button class="act yes" @click="purge(n.id)">Delete</button>
           </div>
         </div>
+        <div v-if="trashedMore" ref="trashedEnd" class="more" aria-hidden="true" />
       </div>
 
       <footer v-if="tab === 'trash' && emptyCount" class="foot">
@@ -235,6 +244,7 @@ function switchTab(t: 'archived' | 'trash') {
 .empty-btn:hover { text-decoration: underline; }
 
 .list { overflow-y: auto; padding: 10px; flex: 1; }
+.more { block-size: 1px; }
 .empty { padding: 28px; text-align: center; font: 500 13px var(--font-ui); color: var(--ink-faint); }
 .row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--r-item); }
 .row:hover { background: var(--surface-subtle); }
