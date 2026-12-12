@@ -1,0 +1,66 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const rpc = vi.fn();
+const order = vi.fn();
+vi.mock('@/core/auth/supabase', () => ({
+  isAuthConfigured: true,
+  supabase: {
+    rpc: (...a: unknown[]) => rpc(...a),
+    from: () => ({ select: () => ({ order: (...a: unknown[]) => order(...a) }) }),
+  },
+}));
+
+const { listAgentTokens, createAgentToken, revokeAgentToken, tokenStatus } = await import('./agentToken.service');
+
+beforeEach(() => {
+  rpc.mockReset();
+  order.mockReset();
+});
+
+describe('agent tokens', () => {
+  it('lists tokens with times as numbers', async () => {
+    order.mockResolvedValue({
+      data: [{
+        id: 't1', name: 'My Claude', prefix: 'nvt_abcd1234', scope: 'write',
+        expires_at: '2027-01-01T00:00:00Z', last_used_at: null, revoked_at: null, created_at: '2026-12-12T00:00:00Z',
+      }],
+      error: null,
+    });
+    const [t] = await listAgentTokens();
+    expect(t).toMatchObject({ id: 't1', name: 'My Claude', scope: 'write', lastUsedAt: null, revokedAt: null });
+    expect(t!.expiresAt).toBe(Date.parse('2027-01-01T00:00:00Z'));
+    expect(order).toHaveBeenCalledWith('created_at', { ascending: false });
+  });
+
+  it('creates a token and returns it once', async () => {
+    rpc.mockResolvedValue({
+      data: { id: 't2', token: 'nvt_secret', prefix: 'nvt_secret', scope: 'read', expires_at: null },
+      error: null,
+    });
+    const made = await createAgentToken('Copilot', 'read', null);
+    expect(rpc).toHaveBeenCalledWith('create_agent_token', { token_name: 'Copilot', token_scope: 'read', expires_in_days: null });
+    expect(made).toEqual({ id: 't2', token: 'nvt_secret', prefix: 'nvt_secret', scope: 'read', expiresAt: null });
+  });
+
+  it('passes the database’s own words on when creating fails', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'you have 20 active agent tokens: revoke one first' } });
+    await expect(createAgentToken('x', 'read', 90)).rejects.toThrow('20 active agent tokens');
+  });
+
+  it('revokes, and fails when the token is not yours', async () => {
+    rpc.mockResolvedValue({ data: true, error: null });
+    await expect(revokeAgentToken('t1')).resolves.toBeUndefined();
+    expect(rpc).toHaveBeenCalledWith('revoke_agent_token', { token_id: 't1' });
+
+    rpc.mockResolvedValue({ data: false, error: null });
+    await expect(revokeAgentToken('someone-elses')).rejects.toThrow('Couldn’t revoke');
+  });
+
+  it('tells active, expired and revoked apart', () => {
+    const now = 1_000;
+    expect(tokenStatus({ expiresAt: null, revokedAt: null }, now)).toBe('active');
+    expect(tokenStatus({ expiresAt: 2_000, revokedAt: null }, now)).toBe('active');
+    expect(tokenStatus({ expiresAt: 500, revokedAt: null }, now)).toBe('expired');
+    expect(tokenStatus({ expiresAt: 2_000, revokedAt: 900 }, now)).toBe('revoked');
+  });
+});

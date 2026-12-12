@@ -1,0 +1,102 @@
+// Agent tokens: keys a person makes so an AI agent can work in Notevra for them over MCP.
+// The server keeps only a hash; the token itself is returned once, by createAgentToken.
+import { supabase, isAuthConfigured } from '@/core/auth/supabase';
+import { logger } from '@/core/logging/logger';
+
+const log = logger.scoped('agentTokens');
+
+export type AgentScope = 'read' | 'write';
+
+export interface AgentToken {
+  id: string;
+  name: string;
+  /** the first characters of the token, so a person can tell their tokens apart */
+  prefix: string;
+  scope: AgentScope;
+  expiresAt: number | null;
+  lastUsedAt: number | null;
+  revokedAt: number | null;
+  createdAt: number;
+}
+
+export interface NewAgentToken {
+  id: string;
+  /** shown once; nobody can read it again, not even its owner */
+  token: string;
+  prefix: string;
+  scope: AgentScope;
+  expiresAt: number | null;
+}
+
+export type AgentTokenStatus = 'active' | 'expired' | 'revoked';
+
+interface TokenRow {
+  id: string;
+  name: string;
+  prefix: string;
+  scope: AgentScope;
+  expires_at: string | null;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+const ms = (iso: string | null): number | null => (iso ? Date.parse(iso) : null);
+
+export function tokenStatus(t: Pick<AgentToken, 'expiresAt' | 'revokedAt'>, now = Date.now()): AgentTokenStatus {
+  if (t.revokedAt !== null) return 'revoked';
+  if (t.expiresAt !== null && t.expiresAt <= now) return 'expired';
+  return 'active';
+}
+
+function client() {
+  if (!isAuthConfigured || !supabase) throw new Error('Agent tokens need an account. Sign in first.');
+  return supabase;
+}
+
+/** Your tokens, newest first: active, expired and revoked. */
+export async function listAgentTokens(): Promise<AgentToken[]> {
+  const { data, error } = await client()
+    .from('agent_tokens')
+    .select('id, name, prefix, scope, expires_at, last_used_at, revoked_at, created_at')
+    .order('created_at', { ascending: false });
+  if (error) {
+    log.warn('list failed', { detail: error.message });
+    throw new Error('Couldn’t load your agent tokens.');
+  }
+  return (data as TokenRow[]).map((r) => ({
+    id: r.id,
+    name: r.name,
+    prefix: r.prefix,
+    scope: r.scope,
+    expiresAt: ms(r.expires_at),
+    lastUsedAt: ms(r.last_used_at),
+    revokedAt: ms(r.revoked_at),
+    createdAt: ms(r.created_at)!,
+  }));
+}
+
+/** Make a token. `days` null means it never expires. */
+export async function createAgentToken(name: string, scope: AgentScope, days: number | null): Promise<NewAgentToken> {
+  const { data, error } = await client().rpc('create_agent_token', {
+    token_name: name,
+    token_scope: scope,
+    expires_in_days: days,
+  });
+  if (error) {
+    log.warn('create failed', { detail: error.message });
+    // the database words these for people (name length, the 20-token limit…)
+    throw new Error(error.message || 'Couldn’t create the token.');
+  }
+  const d = data as { id: string; token: string; prefix: string; scope: AgentScope; expires_at: string | null };
+  return { id: d.id, token: d.token, prefix: d.prefix, scope: d.scope, expiresAt: ms(d.expires_at) };
+}
+
+/** Revoke a token. The agent's next call is refused. */
+export async function revokeAgentToken(id: string): Promise<void> {
+  const { data, error } = await client().rpc('revoke_agent_token', { token_id: id });
+  if (error || data !== true) {
+    log.warn('revoke failed', { id, detail: error?.message });
+    throw new Error('Couldn’t revoke the token.');
+  }
+}
