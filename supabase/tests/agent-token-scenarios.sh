@@ -3,9 +3,10 @@
 #   npm run db:verify      (requires: npm run db:start)
 set -euo pipefail
 
-ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0"
-# the Supabase CLI's fixed local JWT secret, the same on every machine
-JWT_SECRET="${SUPABASE_JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}"
+# the Supabase CLI's fixed local publishable key
+ANON="${SUPABASE_ANON_KEY:-sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH}"
+# the local signing key the stack runs with (supabase/signing_keys.json)
+KEYS="${SUPABASE_SIGNING_KEYS:-$(dirname "$0")/../signing_keys.json}"
 API="${SUPABASE_API_URL:-http://127.0.0.1:54321}"
 J="Content-Type: application/json"
 PASS=0
@@ -30,16 +31,19 @@ get_as () { curl -s "$API/rest/v1/$2" -H "apikey: $ANON" -H "Authorization: Bear
 
 # usage: agent_jwt USER_ID TOKEN_ID — the short-lived JWT the MCP server signs to act for USER_ID
 agent_jwt () {
-  python3 - "$JWT_SECRET" "$1" "$2" <<'PY'
-import base64,hashlib,hmac,json,sys,time
-secret,sub,tid=sys.argv[1:4]
-b=lambda x: base64.urlsafe_b64encode(json.dumps(x,separators=(',',':')).encode()).rstrip(b'=').decode()
-now=int(time.time())
-head=b({'alg':'HS256','typ':'JWT'})
-body=b({'sub':sub,'role':'authenticated','aud':'authenticated','iat':now,'exp':now+300,'agent_token_id':tid,'agent_scope':'write'})
-sig=base64.urlsafe_b64encode(hmac.new(secret.encode(),f'{head}.{body}'.encode(),hashlib.sha256).digest()).rstrip(b'=').decode()
-print(f'{head}.{body}.{sig}')
-PY
+  node - "$KEYS" "$1" "$2" <<'JS'
+const crypto = require('node:crypto');
+const [file, sub, tid] = process.argv.slice(2);
+const keys = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
+const jwk = Array.isArray(keys) ? keys[0] : keys;
+const b = (x) => Buffer.from(JSON.stringify(x)).toString('base64url');
+const now = Math.floor(Date.now() / 1000);
+const head = b({ alg: 'ES256', typ: 'JWT', kid: jwk.kid });
+const body = b({ sub, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 300, agent_token_id: tid, agent_scope: 'write' });
+const key = crypto.createPrivateKey({ key: jwk, format: 'jwk' });
+const sig = crypto.sign('sha256', Buffer.from(`${head}.${body}`), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+console.log(`${head}.${body}.${sig}`);
+JS
 }
 
 OWNER=$(account t-owner); STRANGER=$(account t-stranger)

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { createHash, createHmac } from 'node:crypto';
-import { bearer, hashToken, signAgentJwt, TOKEN_SHAPE, AGENT_JWT_SECONDS } from './auth';
+import { createHash } from 'node:crypto';
+import { bearer, hashToken, parseSigningKey, signAgentJwt, TOKEN_SHAPE, AGENT_JWT_SECONDS } from './auth';
+import { testSigningKey } from './testKey';
 
 const TOKEN = 'nvt_' + 'a1'.repeat(32);
 
@@ -24,14 +25,27 @@ describe('agent token helpers', () => {
     expect(await hashToken(TOKEN)).toBe(createHash('sha256').update(TOKEN, 'utf8').digest('hex'));
   });
 
-  it('signs a JWT Supabase accepts as the owner, marked as an agent call', async () => {
-    const secret = 'super-secret-jwt-token-with-at-least-32-characters-long';
+  it('reads the signing key from the secret, as an object or a signing_keys.json array', async () => {
+    const { jwk } = await testSigningKey();
+    expect(parseSigningKey(JSON.stringify(jwk))?.kid).toBe('test-kid');
+    expect(parseSigningKey(JSON.stringify([jwk]))?.kid).toBe('test-kid');
+    const { d: _private, ...publicOnly } = jwk;
+    expect(parseSigningKey(JSON.stringify(publicOnly))).toBeNull();
+    expect(parseSigningKey(JSON.stringify({ ...jwk, kid: undefined }))).toBeNull();
+    expect(parseSigningKey('super-secret-jwt-token-with-at-least-32-characters-long')).toBeNull();
+    expect(parseSigningKey(undefined)).toBeNull();
+  });
+
+  it('signs an ES256 JWT Supabase accepts as the owner, marked as an agent call', async () => {
+    const { jwk, publicKey } = await testSigningKey();
     const now = Date.UTC(2026, 11, 12);
-    const jwt = await signAgentJwt(secret, { userId: 'u1', tokenId: 't1', scope: 'read' }, now);
+    const jwt = await signAgentJwt(jwk, { userId: 'u1', tokenId: 't1', scope: 'read' }, now);
     const [head, body, sig] = jwt.split('.');
 
-    expect(sig).toBe(createHmac('sha256', secret).update(`${head}.${body}`).digest('base64url'));
-    expect(JSON.parse(Buffer.from(head!, 'base64url').toString())).toEqual({ alg: 'HS256', typ: 'JWT' });
+    const valid = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' }, publicKey, Buffer.from(sig!, 'base64url'), new TextEncoder().encode(`${head}.${body}`));
+    expect(valid).toBe(true);
+    expect(JSON.parse(Buffer.from(head!, 'base64url').toString())).toEqual({ alg: 'ES256', typ: 'JWT', kid: 'test-kid' });
     const claims = JSON.parse(Buffer.from(body!, 'base64url').toString());
     expect(claims).toMatchObject({ sub: 'u1', role: 'authenticated', aud: 'authenticated', agent_token_id: 't1', agent_scope: 'read' });
     expect(claims.exp - claims.iat).toBe(AGENT_JWT_SECONDS);

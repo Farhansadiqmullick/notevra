@@ -230,6 +230,9 @@ To work on sync, accounts or sharing, run Supabase on your machine as well. You 
 
 ```bash
 cp .env.example .env.local
+# once: a local signing key in supabase/signing_keys.json (gitignored); db:start needs it
+echo '[]' > supabase/signing_keys.json
+npx supabase gen signing-key --algorithm ES256
 npm run db:start     # starts local Supabase
 npm run db:status    # prints the URL and anon key: paste them into .env.local
 npm run db:reset     # applies migrations
