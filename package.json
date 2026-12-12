@@ -28,7 +28,7 @@
     "db:seed:users": "node scripts/seed-dev-users.mjs",
     "db:status": "supabase status",
     "db:diff": "supabase db diff -f",
-    "db:verify": "bash supabase/tests/sync-scenarios.sh && bash supabase/tests/comment-scenarios.sh",
+    "db:verify": "bash supabase/tests/sync-scenarios.sh && bash supabase/tests/comment-scenarios.sh && bash supabase/tests/agent-token-scenarios.sh",
     "db:prod:login": "npx supabase login && npx supabase link --project-ref xkarfcsghyfvvawmclkd",
     "db:push": "npx supabase db push"
   },
