@@ -17,6 +17,8 @@ import { preloadProfile } from '@/stores/profile.store';
 import { repairDirtyFlags } from '@/core/sync/dirty';
 import { initQuarantine } from '@/core/sync/quarantine';
 import { startImageSync } from '@/core/media/imageSync';
+import { setArchived, startAutoArchive } from '@/services/autoArchive.service';
+import { useNoticeStore } from '@/stores/notice.store';
 import App from './App.vue';
 
 // 1. sync the reactive theme refs with what the no-flash script already stamped
@@ -74,6 +76,14 @@ seedIfEmpty()
     syncEngine.start();
     // after each sync round: send pending image uploads and removals to the shared store
     startImageSync(syncEngine);
+    // once a day after a pull: tasks untouched for 30 days move to Archive, with an undo
+    startAutoArchive(syncEngine, (ids) => {
+      const n = ids.length;
+      useNoticeStore().notify(`${n} ${n === 1 ? 'task' : 'tasks'} you haven’t touched in a month moved to Archive.`, 'info', 12_000, {
+        label: 'Undo',
+        run: () => void setArchived(ids, false),
+      });
+    });
     // 5. register the service worker and ask for persistent storage. AFTER mount on purpose: the
     //    worker caches the shell in the background and must never delay the first paint, and a
     //    permission-ish prompt has no business firing before the app is on screen.
