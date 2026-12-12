@@ -3,6 +3,18 @@
 Every change someone using Notevra would notice. Newest first.
 Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer](https://semver.org).
 
+## [1.6.1] — 2026-12-12
+
+### Added
+- **Archive** and **Trash** load 50 pages at a time. Scroll to the bottom for the next 50. Archived pages are listed newest first.
+- A **search box** in Archive and Trash. It finds a page by its title or by any line on it, across the whole list, not only what has loaded.
+- A **date filter** beside it: Any time, Last 7 days, Last 30 days, This year, or a custom range. Archived goes by when a page last changed, Trash by when it was deleted.
+- In list pages, an open task nobody has changed for 30 days moves to Archive, once a day after Notevra syncs. Done, pinned and snoozed tasks stay where they are. A notice says how many moved, with **Undo**. It runs only in Personal and in projects you own or administer.
+
+### Changed
+- Editing an archived task (its text, tick, priority, pin or snooze) brings it straight back to the open list.
+- The **Comment** button sits in a line's edit bar, after a divider, instead of in the right margin. A line with comments still shows its count.
+
 ## [1.6.0] — 2026-12-08
 
 ### Added
