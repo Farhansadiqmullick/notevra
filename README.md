@@ -2,14 +2,16 @@
 
 **Offline first, Sync Later.**
 
-Notevra is a notes, tasks and planning app that saves every change on your device, keeps working
-with no signal, and syncs when you're back online. Use it on iPhone, iPad, Android, Mac and Windows.
-It's free.
+Notevra is a free notes, tasks and planning app that saves every change on your device first. It
+keeps working with no signal and syncs when you're back online. Write in blocks, plan with tasks and
+due dates, and share projects with other people. It runs in the browser and installs on iPhone,
+iPad and Android, and there's a desktop app for Mac and Windows.
 
 [Website](https://notevra.farhanmullick.trade/) ·
 [Open the app](https://blocnote.farhanmullick.trade) ·
 [Download for Mac & Windows](https://github.com/Farhansadiqmullick/notevra-releases/releases/latest) ·
-[What's new](CHANGELOG.md)
+[What's new](CHANGELOG.md) ·
+[For developers](#for-developers)
 
 ---
 
@@ -81,8 +83,12 @@ your device, so it works offline too.
 ### Share with people
 
 - Put pages in a **project** and invite people by email or by their display name.
-- Choose what each person can do: **Admin**, **Member** or **Guest** (read-only).
+- Choose what each person can do: **Admin**, **Member** or **Guest**. Guests can read and comment
+  but not change anything.
 - Nobody joins until they accept, and anyone can leave at any time.
+- **Comment** on any line of a project page, or on the page as a whole. Comments work offline and
+  are sent when you're back online.
+- If an admin deletes a shared page, members can **ask to restore** it or **keep a private copy**.
 - A notification bell tells you about invites and replies, and the activity feed shows who changed
   what.
 
@@ -91,6 +97,8 @@ your device, so it works offline too.
 - **Version history** keeps earlier versions of a page for 30 days. Restore any of them.
 - Deleted pages and projects go to **Trash** first, with Undo.
 - Archived pages stay out of the way and are never removed on their own.
+- Archive and Trash have a search box and a date filter, so old pages are easy to find.
+- Open tasks nobody has touched for 30 days move to Archive by themselves, with **Undo**.
 
 ### Make it yours
 
@@ -148,3 +156,89 @@ Yes. Settings → Sync & Storage exports everything, images included, as one fil
 ## What's new
 
 See the [changelog](CHANGELOG.md) for every release, newest first.
+
+---
+
+## For developers
+
+### Tech stack
+
+| Part | Built with |
+| --- | --- |
+| App | Vue 3, TypeScript, Pinia, Vite |
+| Offline storage | IndexedDB through Dexie |
+| Install from the browser | `vite-plugin-pwa` |
+| Accounts, sync and sharing | Supabase (Postgres with row-level security, Auth, Storage) |
+| Images | Cloudflare Pages Functions (`functions/`) with R2 storage |
+| Desktop app | Tauri 2 (`src-tauri/`) |
+| Tests | Vitest (unit), Playwright (end to end) |
+
+### Run it locally
+
+You need **Node 22** (see `.nvmrc`).
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+```
+
+That's enough to work on the editor. With no Supabase settings the app runs **local only**: every
+note still saves to IndexedDB, and only sign-in, sync and sharing are switched off.
+
+To work on sync, accounts or sharing, run Supabase on your machine as well. You need Docker for this.
+
+```bash
+cp .env.example .env.local
+npm run db:start     # starts local Supabase
+npm run db:status    # prints the URL and anon key: paste them into .env.local
+npm run db:reset     # applies migrations
+npm run db:seed:users
+```
+
+`.env.example` explains every setting. Never put the Supabase service role key in a `VITE_`
+variable or commit it.
+
+### Tests
+
+```bash
+npm test             # unit tests (Vitest)
+npm run test:ui      # end-to-end tests (Playwright)
+npm run test:all     # both
+npm run db:verify    # sync and comment scenarios against local Supabase
+```
+
+### Desktop app
+
+You need [Rust and the Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
+
+```bash
+npm run desktop:dev    # run the desktop app against the dev server
+npm run desktop:build  # build an installer
+```
+
+### Project layout
+
+```
+src/
+  features/    one folder per feature: editor, archive, planning, sync, search, settings…
+  components/  the app shell and shared UI primitives
+  stores/      Pinia stores
+  services/    note, block, comment, tag and reminder operations (with their tests)
+  core/        the engine: local database, sync, editor, history, search, auth
+functions/     Cloudflare Pages Functions: image upload to R2 and signed image links
+supabase/      migrations, edge functions, email templates and sync test scripts
+src-tauri/     the Mac and Windows app
+e2e/           Playwright tests
+scripts/       seed, icon, deploy and release helpers
+```
+
+### Contributing
+
+1. Fork the repo and create a branch from `main`, for example `feat/your-feature` or
+   `fix/your-bug`.
+2. Keep each pull request to one change. Run `npm run test:all` before you push.
+3. Write commit messages as `feat:`, `fix:` or `docs:`, followed by what changed.
+4. If someone using the app would notice the change, add a line to [CHANGELOG.md](CHANGELOG.md).
+5. Open a pull request against `main` and describe what changed and why.
+
+For a large feature, open an issue first so the approach can be agreed before you build it.
