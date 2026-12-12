@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The floating bar over a block's top-right corner: edit/finish, size, colour, copy, history, delete.
+// The floating bar over a block's top-right corner: edit/finish, size, colour, copy, history, delete | comments.
 import { ref, watch, nextTick, onUnmounted } from 'vue';
 import { useUiStore } from '@/stores/ui.store';
 import { deleteWithUndo } from '@/composables/useUndoableDelete';
@@ -7,9 +7,21 @@ import type { BlockRow } from '@/core/db/schema';
 import AppIcon from '@/components/primitives/AppIcon.vue';
 import { COLORS, SIZEABLE, SIZES, cap, colorOf, setColor, setSize, sizeOf, tint, type SizeId } from './useBlockLook';
 
-const props = defineProps<{ block: BlockRow; editing: boolean; hasHistory: boolean }>();
-const emit = defineEmits<{ copy: [] }>();
+const props = defineProps<{
+  block: BlockRow;
+  editing: boolean;
+  hasHistory: boolean;
+  // a page you only read keeps just the comment button
+  readOnly?: boolean;
+  // null where the page has no comments (Personal, signed out)
+  comment?: { count: number; active: boolean } | null;
+}>();
+const emit = defineEmits<{ copy: []; comment: [] }>();
 const ui = useUiStore();
+const commentLabel = () => {
+  const n = props.comment?.count ?? 0;
+  return n ? `${n} comment${n > 1 ? 's' : ''}` : 'Comment on this line';
+};
 
 const menu = ref<'size' | 'color' | null>(null);
 const closeMenu = () => (menu.value = null);
@@ -35,30 +47,52 @@ async function pickSize(size: SizeId) {
 
 <template>
   <div class="ctrls">
-    <button v-if="editing" class="ctrl finish" title="Finish" @click="ui.setEditing(null)"><AppIcon name="check" /></button>
-    <button v-else class="ctrl" title="Edit" @click="edit">
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 20h9" />
-        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-      </svg>
-    </button>
-    <button
-      v-if="SIZEABLE.includes(block.type)"
-      class="ctrl size"
-      title="Text size"
-      @click.stop="menu = menu === 'size' ? null : 'size'"
-    >Aa</button>
-    <button
-      class="ctrl colorbtn"
-      title="Colour"
-      aria-label="Text and background colour"
-      :style="{ '--a': colorOf(block, 'color') ? `var(--hue-${colorOf(block, 'color')})` : 'currentColor' }"
-      @click.stop="menu = menu === 'color' ? null : 'color'"
-    ><span class="color-a">A</span></button>
-    <button class="ctrl" title="Copy" @click="emit('copy')"><AppIcon name="copy" /></button>
-    <!-- only where there is something to show; see `withHistory` in BlockDocument -->
-    <button v-if="hasHistory" class="ctrl" title="Version history" @click="ui.openHistory(block.id)"><AppIcon name="history" /></button>
-    <button class="ctrl del" title="Delete" @click="remove"><AppIcon name="trash" /></button>
+    <template v-if="!readOnly">
+      <button v-if="editing" class="ctrl finish" title="Finish" @click="ui.setEditing(null)"><AppIcon name="check" /></button>
+      <button v-else class="ctrl" title="Edit" @click="edit">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+      </button>
+      <button
+        v-if="SIZEABLE.includes(block.type)"
+        class="ctrl size"
+        title="Text size"
+        @click.stop="menu = menu === 'size' ? null : 'size'"
+      >Aa</button>
+      <button
+        class="ctrl colorbtn"
+        title="Colour"
+        aria-label="Text and background colour"
+        :style="{ '--a': colorOf(block, 'color') ? `var(--hue-${colorOf(block, 'color')})` : 'currentColor' }"
+        @click.stop="menu = menu === 'color' ? null : 'color'"
+      ><span class="color-a">A</span></button>
+      <button class="ctrl" title="Copy" @click="emit('copy')"><AppIcon name="copy" /></button>
+      <!-- only where there is something to show; see `withHistory` in BlockDocument -->
+      <button v-if="hasHistory" class="ctrl" title="Version history" @click="ui.openHistory(block.id)"><AppIcon name="history" /></button>
+      <button class="ctrl del" title="Delete" @click="remove"><AppIcon name="trash" /></button>
+    </template>
+
+    <template v-if="comment">
+      <span v-if="!readOnly" class="sep" aria-hidden="true" />
+      <!-- data-read-ok: the page's read-only guard lets this one through -->
+      <button
+        type="button"
+        class="ctrl cmt"
+        :class="{ active: comment.active }"
+        data-read-ok
+        :title="commentLabel()"
+        :aria-label="commentLabel()"
+        :aria-expanded="comment.active"
+        @click.stop="emit('comment')"
+        @mousedown.stop
+        @dblclick.stop
+      >
+        <AppIcon :name="comment.count ? 'comment' : 'comment-add'" :size="14" />
+        <span v-if="comment.count" class="n">{{ comment.count }}</span>
+      </button>
+    </template>
 
     <div v-if="menu === 'size'" class="sizemenu" role="menu" @click.stop @mousedown.stop>
       <button
@@ -125,6 +159,13 @@ async function pickSize(size: SizeId) {
 .ctrl:hover { background: var(--divider-faint); color: var(--ink-secondary); }
 .ctrl.finish { color: var(--accent-deep); }
 .ctrl.del:hover { background: var(--danger-tint); color: var(--danger-deep); }
+
+/* the | between editing and comments */
+.sep { flex: none; inline-size: 1px; block-size: 16px; margin-inline: 3px; background: var(--border); }
+.ctrl.cmt { inline-size: auto; min-inline-size: 24px; padding-inline: 5px; display: inline-flex; align-items: center; gap: 3px; }
+.ctrl.cmt:hover { color: var(--accent-deep); background: var(--accent-tint); }
+.ctrl.cmt.active { color: #fff; background: var(--accent); }
+.cmt .n { font: 700 10.5px var(--font-ui); }
 
 .ctrl.size { font: 700 10.5px var(--font-ui); }
 .sizemenu {

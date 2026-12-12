@@ -75,7 +75,7 @@ async function signIn(browser: Browser, email: string, opts: BrowserContextOptio
 }
 
 const row = (page: Page, i: number) => page.locator(`.blk[data-block-id="${BLOCKS[i]}"]`);
-const opacity = (page: Page, i: number) => row(page, i).locator('.cm').evaluate((e) => getComputedStyle(e).opacity);
+const opacity = (page: Page, i: number) => row(page, i).locator('.ctrls').evaluate((e) => getComputedStyle(e).opacity);
 
 // a press-and-hold, then optionally a finger move, as real touch events
 async function hold(page: Page, i: number, moveTo?: { x: number; y: number }) {
@@ -147,6 +147,8 @@ test.describe('comments and guest view-only', () => {
     await row(page, 0).hover();
     await expect.poll(() => opacity(page, 0)).toBe('1');
     await expect.poll(() => opacity(page, 1)).toBe('0');
+    // a guest's bar holds the comment button and nothing else
+    await expect(row(page, 0).locator('.ctrls .ctrl')).toHaveCount(1);
 
     // the page itself stays read-only
     await row(page, 0).locator('.blk-body').click();
@@ -154,7 +156,7 @@ test.describe('comments and guest view-only', () => {
     await expect(row(page, 0)).toContainText(LINES[0]);
     await expect(row(page, 0)).not.toContainText('xyz');
 
-    await row(page, 0).locator('.cm').click();
+    await row(page, 0).locator('.ctrls .cmt').click();
     await expect(page.locator('.thread')).toBeVisible();
     await expect(row(page, 0)).toHaveClass(/commenting/);
     await page.locator('.thread textarea').fill('Is this the final wording?');

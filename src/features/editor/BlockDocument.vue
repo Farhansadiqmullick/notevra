@@ -178,16 +178,21 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocMouseDown));
       </div>
 
       <BlockControls
-        v-if="!readOnly && !isBlank(b)"
+        v-if="(!readOnly || comments.enabled.value) && !isBlank(b)"
         :block="b"
         :editing="editingId === b.id"
         :has-history="withHistory.has(b.id)"
+        :read-only="readOnly"
+        :comment="comments.enabled.value ? { count: countOf(b.id), active: threadId === b.id } : null"
         @copy="copyOne(b)"
+        @comment="toggleThread(b.id)"
       />
+      <!-- the margin badge: only lines that have comments, or whose thread is open -->
       <CommentMarker
-        v-if="comments.enabled.value"
+        v-if="comments.enabled.value && (countOf(b.id) > 0 || threadId === b.id)"
         :count="countOf(b.id)"
         :active="threadId === b.id"
+        :bar="!isBlank(b)"
         @open="toggleThread(b.id)"
       />
     </div>
@@ -269,9 +274,10 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocMouseDown));
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
 }
-/* which line the margin's comment button belongs to: the button's own hover, and any hover on a page you only read */
+/* which line a comment button belongs to: the bar's or the badge's own hover, and any hover on a page you only read */
 @media (hover: hover) {
   .blk:has(> .cm:hover):not(.commenting),
+  .blk:has(> .ctrls .cmt:hover):not(.commenting),
   .read-comment .blk:hover:not(.commenting) { background: color-mix(in srgb, var(--accent) 4%, transparent); }
 }
 /* long-press: the row lifts, so the finger knows it can now drag it */

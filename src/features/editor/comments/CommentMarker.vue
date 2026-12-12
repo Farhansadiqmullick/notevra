@@ -1,17 +1,18 @@
 <script setup lang="ts">
-// The block's comment button in the right margin: a count when there are comments, a "Comment" pill on hover when not.
+// A line's comment count in the right margin; while the edit bar shows, its own comment button takes over.
 import AppIcon from '@/components/primitives/AppIcon.vue';
 
-const props = defineProps<{ count: number; active: boolean }>();
+// bar: this line has an edit bar to hand over to on hover
+const props = defineProps<{ count: number; active: boolean; bar: boolean }>();
 const emit = defineEmits<{ open: [] }>();
-const label = () => (props.count ? `${props.count} comment${props.count > 1 ? 's' : ''}` : 'Comment on this line');
+const label = () => (props.count ? `${props.count} comment${props.count > 1 ? 's' : ''}` : 'Comments');
 </script>
 
 <template>
   <button
     type="button"
     class="cm"
-    :class="{ has: count > 0, active }"
+    :class="{ has: count > 0, active, 'with-bar': bar }"
     data-read-ok
     :title="label()"
     :aria-label="label()"
@@ -20,9 +21,8 @@ const label = () => (props.count ? `${props.count} comment${props.count > 1 ? 's
     @mousedown.stop
     @dblclick.stop
   >
-    <AppIcon :name="count ? 'comment' : 'comment-add'" :size="14" />
+    <AppIcon name="comment" :size="14" />
     <span v-if="count" class="n">{{ count }}</span>
-    <span v-else class="say">Comment</span>
   </button>
 </template>
 
@@ -30,30 +30,22 @@ const label = () => (props.count ? `${props.count} comment${props.count > 1 ? 's
 .cm {
   display: inline-flex; align-items: center; gap: 4px; flex: none;
   block-size: 26px; min-inline-size: 26px; padding: 0 6px; justify-content: center;
-  border: 1px solid transparent; border-radius: 999px; background: none; cursor: pointer;
-  color: var(--ink-faint); font: 700 10.5px var(--font-ui); line-height: 1; white-space: nowrap;
-  opacity: 0; transition: opacity 120ms ease-out, background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
+  border: 1px solid var(--accent-tint-border); border-radius: 999px; background: var(--accent-tint); cursor: pointer;
+  color: var(--accent-deep); font: 700 10.5px var(--font-ui); line-height: 1; white-space: nowrap;
+  transition: opacity 120ms ease-out, background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
 }
-/* the label opens out only while the button itself is hovered, so a resting row stays quiet */
-.say { max-inline-size: 0; overflow: hidden; transition: max-inline-size 160ms ease-out; }
-.cm:hover, .cm:focus-visible {
-  background: var(--surface); border-color: var(--accent-tint-border); color: var(--accent-deep);
-  box-shadow: 0 4px 12px -6px rgba(20, 20, 50, 0.25);
-}
-.cm:hover .say, .cm:focus-visible .say { max-inline-size: 70px; }
-.cm.has { opacity: 1; color: var(--accent-deep); background: var(--accent-tint); border-color: var(--accent-tint-border); }
-.cm.active { opacity: 1; color: #fff; background: var(--accent); border-color: var(--accent); }
-/* only the last part of a scoped selector is scoped, so the row and list classes need no :global (which drops the rest) */
-.blk:hover > .cm, .cm:focus-visible { opacity: 1; }
-.has-selection .cm:not(.has) { display: none; }
+.cm.active { color: #fff; background: var(--accent); border-color: var(--accent); }
 
 /* with a mouse it hangs in the right margin, mirroring the drag handle on the left */
 @media (hover: hover) {
   .cm { position: absolute; inset-inline-start: calc(100% + 8px); inset-block-start: calc(var(--line-top, 0px) + var(--row-pad, 3px) - 1px); }
 }
-/* touch: only lines that already have comments show it; a long-press starts a new one */
+/* the edit bar shows the count while it's open, so the badge steps aside (phone widths have no hover bar) */
+@media (hover: hover) and (min-width: 721px) {
+  .blk:hover > .cm.with-bar, .blk.editing > .cm.with-bar { opacity: 0; pointer-events: none; }
+  .has-selection .blk:hover > .cm.with-bar { opacity: 1; pointer-events: auto; }
+}
 @media (hover: none) {
-  .cm:not(.has):not(.active) { display: none; }
   .cm { block-size: 28px; min-inline-size: 28px; }
 }
 </style>
