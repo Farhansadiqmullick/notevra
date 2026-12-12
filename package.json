@@ -2,6 +2,7 @@
   "name": "notevra",
   "private": true,
   "version": "1.6.1",
+  "description": "Offline-first notes, tasks and planning app that saves to your device and syncs later. Web (PWA), Mac and Windows.",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173",
