@@ -123,6 +123,8 @@ const PULL_GUARD = 200;
 export class SyncEngine {
   state: EngineState = 'idle';
   lastSyncedAt = 0;
+  // when this session last read the account in full; 0 until the first successful pull
+  lastPulledAt = 0;
   lastError: string | null = null;
 
   private opts: Required<Omit<EngineOptions, 'now' | 'rng'>>;
@@ -643,6 +645,7 @@ export class SyncEngine {
       this.awaitingFirstPull = false;
       this.schedule(0);
     }
+    this.lastPulledAt = this.now();
     if (this.state === 'error') this.setState('idle');
     this.emit();
     return { applied, ok: true, cursor };

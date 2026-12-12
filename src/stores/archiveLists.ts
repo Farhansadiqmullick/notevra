@@ -2,7 +2,7 @@
 import type { NoteRow, WorkspaceRow } from '@/core/db/schema';
 
 export interface ArchiveLists {
-  archived: { id: string; title: string; type: NoteRow['type'] }[];
+  archived: { id: string; title: string; type: NoteRow['type']; updatedAt: number }[];
   trashedNotes: { id: string; title: string; type: NoteRow['type']; deletedAt: number | null | undefined }[];
   trashedProjects: { id: string; name: string; deletedAt: number | null | undefined; pages: number }[];
 }
@@ -24,8 +24,10 @@ export function archiveLists(workspaces: WorkspaceRow[], notes: NoteRow[]): Arch
     if (isLeft(ws)) continue;
     if (binnedWithProject(n, ws)) projectPages.set(ws!.id, (projectPages.get(ws!.id) ?? 0) + 1);
     else if (n.deletedAt) trashed.push(n);
-    else if (n.archived && !ws?.deletedAt) archived.push({ id: n.id, title: n.title, type: n.type });
+    else if (n.archived && !ws?.deletedAt) archived.push({ id: n.id, title: n.title, type: n.type, updatedAt: n.updatedAt });
   }
+  // newest first, so the first page of a long list holds what was archived most recently
+  archived.sort((a, b) => b.updatedAt - a.updatedAt);
 
   const trashedProjects = workspaces
     .filter((ws) => !!ws.deletedAt && !isLeft(ws))

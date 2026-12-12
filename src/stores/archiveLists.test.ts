@@ -34,6 +34,18 @@ describe('archiveLists', () => {
     expect(r.archived).toEqual([]);
   });
 
+  it('lists archived pages and trashed pages newest first', () => {
+    const r = archiveLists([ws('a')], [
+      note('old', 'a', { archived: 1, updatedAt: 10 }),
+      note('new', 'a', { archived: 1, updatedAt: 30 }),
+      note('mid', 'a', { archived: 1, updatedAt: 20 }),
+      note('binned-early', 'a', { deletedAt: 5 }),
+      note('binned-late', 'a', { deletedAt: 9 }),
+    ]);
+    expect(r.archived.map((n) => n.id)).toEqual(['new', 'mid', 'old']);
+    expect(r.trashedNotes.map((n) => n.id)).toEqual(['binned-late', 'binned-early']);
+  });
+
   it('keeps pages whose space has not synced to this device yet', () => {
     expect(archiveLists([], [note('x', 'unknown', { archived: 1 })]).archived.map((n) => n.id)).toEqual(['x']);
   });

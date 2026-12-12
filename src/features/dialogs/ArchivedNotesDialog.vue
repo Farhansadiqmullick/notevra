@@ -7,12 +7,16 @@
  * action the same weight as a daily one. One entry + a tab keeps Trash one click away without
  * putting it in your face — and the restore/delete flows are near-identical, so they belong together.
  */
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useNotesStore } from '@/stores/notes.store';
 import { useNoticeStore } from '@/stores/notice.store';
 import { noteService } from '@/services/note.service';
 import { workspaceService } from '@/services/workspace.service';
 import { keepPrivateCopy, requestRestore, type RestoreAsk } from '@/services/memberTrash.service';
+import { usePagedList } from '@/composables/usePagedList';
+import { filterArchive, pagesWithMatchingLines } from '@/stores/archiveSearch';
+import { describeRange, filterByDate, type DateFilter, type DateRange } from '@/stores/archiveDates';
+import DatePicker from '@/components/primitives/DatePicker.vue';
 import TypeGlyph from '@/components/primitives/TypeGlyph.vue';
 import AppIcon from '@/components/primitives/AppIcon.vue';
 
@@ -102,16 +106,64 @@ const purgeable = computed(() => notesStore.trashedNotes.filter((n) => canRestor
 const emptyCount = computed(() => notesStore.trashedProjects.length + purgeable.value.length);
 const when = (ts?: number | null) => (ts ? new Date(ts).toLocaleDateString() : '');
 
+// search and dates filter the whole list before paging, so a match far down shows straight away
+const query = ref('');
+const range = ref<DateRange>('any');
+const from = ref<string | undefined>();
+const to = ref<string | undefined>();
+const dates = computed<DateFilter>(() => ({ range: range.value, from: from.value, to: to.value }));
+const lineHits = computed(() => pagesWithMatchingLines(query.value));
+const archivedFound = computed(() =>
+  filterByDate(filterArchive(notesStore.archivedNotes, query.value, (n) => n.title, lineHits.value), dates.value, (n) => n.updatedAt),
+);
+const trashedFound = computed(() =>
+  filterByDate(filterArchive(notesStore.trashedNotes, query.value, (n) => n.title, lineHits.value), dates.value, (n) => n.deletedAt),
+);
+const projectsFound = computed(() =>
+  filterByDate(filterArchive(notesStore.trashedProjects, query.value, (p) => p.name), dates.value, (p) => p.deletedAt),
+);
+const searching = computed(() => !!query.value.trim());
+const rangeText = computed(() => describeRange(dates.value));
+const filtering = computed(() => searching.value || !!rangeText.value);
+
+const noMatch = computed(() => {
+  const q = query.value.trim();
+  const tail = rangeText.value ? ` ${rangeText.value}` : '';
+  if (tab.value === 'archived') return `No archived pages${q ? ` match “${q}”` : ''}${tail}.`;
+  return `Nothing in the Trash${q ? ` matches “${q}”` : ''}${tail}.`;
+});
+const clearLabel = computed(() => (searching.value && rangeText.value ? 'Clear search and dates' : searching.value ? 'Clear search' : 'Clear dates'));
+function clearFilters() {
+  query.value = '';
+  range.value = 'any';
+  from.value = undefined;
+  to.value = undefined;
+}
+const tabHasRows = computed(() =>
+  tab.value === 'archived' ? notesStore.archivedNotes.length > 0 : notesStore.trashedNotes.length + notesStore.trashedProjects.length > 0,
+);
+
+// trashed projects are few and stay above the pages, so only the page lists are paged
+const { visible: archivedShown, hasMore: archivedMore, reset: resetArchived, sentinel: archivedEnd } = usePagedList(() => archivedFound.value);
+const { visible: trashedShown, hasMore: trashedMore, reset: resetTrashed, sentinel: trashedEnd } = usePagedList(() => trashedFound.value);
+
+function resetPages() {
+  resetArchived();
+  resetTrashed();
+}
+watch([query, dates], resetPages);
+
 function switchTab(t: 'archived' | 'trash') {
   tab.value = t;
   confirmId.value = null;
   confirmAll.value = false;
+  resetPages();
 }
 </script>
 
 <template>
   <div class="scrim" @click.self="emit('close')" @keydown.esc="emit('close')">
-    <div class="dialog" role="dialog" aria-modal="true" aria-label="Archive">
+    <div class="dialog" :class="{ tall: tabHasRows && range === 'custom' }" role="dialog" aria-modal="true" aria-label="Archive">
       <header class="head">
         <div>
           <h2>Archive</h2>
@@ -129,10 +181,44 @@ function switchTab(t: 'archived' | 'trash') {
         </button>
       </div>
 
+      <div v-if="tabHasRows" class="filters">
+        <div class="search">
+          <input
+            v-model="query"
+            type="search"
+            :placeholder="tab === 'archived' ? 'Search archived pages' : 'Search the Trash'"
+            :aria-label="tab === 'archived' ? 'Search archived pages' : 'Search the Trash'"
+          />
+          <button v-if="searching" class="clear" aria-label="Clear search" @click="query = ''"><AppIcon name="close" :size="12" /></button>
+        </div>
+        <select
+          v-model="range"
+          class="range-pick"
+          :title="tab === 'archived' ? 'By the date a page last changed' : 'By the date it was deleted'"
+          aria-label="Filter by date"
+        >
+          <option value="any">Any time</option>
+          <option value="7d">Last 7 days</option>
+          <option value="30d">Last 30 days</option>
+          <option value="year">This year</option>
+          <option value="custom">Custom range</option>
+        </select>
+      </div>
+      <div v-if="tabHasRows && range === 'custom'" class="custom">
+        <span>From</span>
+        <DatePicker v-model="from" placeholder="Any date" />
+        <span>to</span>
+        <DatePicker v-model="to" placeholder="Any date" />
+      </div>
+
       <!-- ARCHIVED -->
       <div v-if="tab === 'archived'" class="list">
         <div v-if="!notesStore.archivedNotes.length" class="empty">Nothing archived yet.</div>
-        <div v-for="n in notesStore.archivedNotes" :key="n.id" class="row">
+        <div v-else-if="filtering && !archivedFound.length" class="empty">
+          {{ noMatch }}
+          <button class="clear-link" @click="clearFilters">{{ clearLabel }}</button>
+        </div>
+        <div v-for="n in archivedShown" :key="n.id" class="row">
           <TypeGlyph :type="n.type" :size="16" />
           <button class="title" @click="emit('open', n.id)">{{ n.title }}</button>
           <div class="actions" v-if="confirmId !== n.id">
@@ -145,15 +231,20 @@ function switchTab(t: 'archived' | 'trash') {
             <button class="act yes" @click="del(n.id)">Delete</button>
           </div>
         </div>
+        <div v-if="archivedMore" ref="archivedEnd" class="more" aria-hidden="true" />
       </div>
 
       <!-- TRASH -->
       <div v-else class="list">
         <div v-if="!notesStore.trashedNotes.length && !notesStore.trashedProjects.length" class="empty">Trash is empty.</div>
+        <div v-else-if="filtering && !trashedFound.length && !projectsFound.length" class="empty">
+          {{ noMatch }}
+          <button class="clear-link" @click="clearFilters">{{ clearLabel }}</button>
+        </div>
 
         <!-- Projects first: a deleted project explains why the pages under it are here, and
              restoring it brings them back in one action rather than one row at a time. -->
-        <div v-for="p in notesStore.trashedProjects" :key="p.id" class="row">
+        <div v-for="p in projectsFound" :key="p.id" class="row">
           <span class="proj-glyph" aria-hidden="true" />
           <div class="who">
             <span class="title as-text">{{ p.name }}</span>
@@ -170,7 +261,7 @@ function switchTab(t: 'archived' | 'trash') {
           </div>
         </div>
 
-        <div v-for="n in notesStore.trashedNotes" :key="n.id" class="row">
+        <div v-for="n in trashedShown" :key="n.id" class="row">
           <TypeGlyph :type="n.type" :size="16" />
           <div class="who">
             <button v-if="canRestore(n.id)" class="title" @click="emit('openTrashed', n.id)">{{ n.title }}</button>
@@ -191,6 +282,7 @@ function switchTab(t: 'archived' | 'trash') {
             <button class="act yes" @click="purge(n.id)">Delete</button>
           </div>
         </div>
+        <div v-if="trashedMore" ref="trashedEnd" class="more" aria-hidden="true" />
       </div>
 
       <footer v-if="tab === 'trash' && emptyCount" class="foot">
@@ -235,6 +327,24 @@ function switchTab(t: 'archived' | 'trash') {
 .empty-btn:hover { text-decoration: underline; }
 
 .list { overflow-y: auto; padding: 10px; flex: 1; }
+/* room below the custom range for the date picker's calendar, which the dialog would clip */
+.dialog.tall { min-block-size: min(520px, 82vh); }
+.filters { display: flex; gap: 8px; padding: 10px 14px 0; }
+.search { position: relative; flex: 1; min-inline-size: 0; }
+.range-pick { flex: none; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: var(--r-control); background: var(--surface); font: 600 12px var(--font-ui); color: var(--ink-muted); cursor: pointer; }
+.range-pick:focus { outline: none; border-color: var(--accent); }
+.custom { display: flex; align-items: center; gap: 8px; padding: 8px 14px 0; font: 500 12px var(--font-ui); color: var(--ink-muted); }
+.custom :deep(.dp) { flex: 1; }
+.custom :deep(.trigger) { border-color: var(--border-strong); font: 500 12px var(--font-ui); color: var(--ink-body); }
+.search input { inline-size: 100%; box-sizing: border-box; padding: 7px 30px 7px 10px; border: 1px solid var(--border-strong); border-radius: var(--r-control); background: var(--surface); font: 500 12.5px var(--font-ui); color: var(--ink-body); }
+.search input::placeholder { color: var(--ink-faint); }
+.search input:focus { outline: none; border-color: var(--accent); }
+.search input::-webkit-search-cancel-button { display: none; }
+.clear { position: absolute; inset-inline-end: 6px; inset-block: 0; display: grid; place-items: center; border: none; background: none; cursor: pointer; padding: 4px; color: var(--ink-faint); }
+.clear:hover { color: var(--ink-body); }
+.clear-link { display: block; margin: 8px auto 0; border: none; background: none; cursor: pointer; font: 600 12px var(--font-ui); color: var(--accent-deep); }
+.clear-link:hover { text-decoration: underline; }
+.more { block-size: 1px; }
 .empty { padding: 28px; text-align: center; font: 500 13px var(--font-ui); color: var(--ink-faint); }
 .row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--r-item); }
 .row:hover { background: var(--surface-subtle); }

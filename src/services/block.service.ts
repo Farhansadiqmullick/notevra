@@ -14,6 +14,7 @@ import { markLocalWrite } from '@/core/sync/dirty';
 import { defForType } from '@/core/editor/blockTypes';
 import { CLIP_FORMAT, CLIP_VERSION, type ClipBlock, type ClipEnvelope } from '@/core/editor/clipboard';
 import { recordChange } from '@/core/editor/pageHistory';
+import { reviveIfEdited } from '@/services/archivedRevive';
 
 const log = logger.scoped('block.service');
 
@@ -195,7 +196,7 @@ export const blockService = {
 
     // components hand us slices of their own (deeply reactive) props — strip the proxies or
     // IndexedDB's structured clone throws DataCloneError
-    const patch = toPlain(rawPatch);
+    const patch = reviveIfEdited(existing, toPlain(rawPatch));
     const version = existing.version + 1;
     const changes = { ...patch, updatedAt: Date.now(), ...markLocalWrite(version) };
 
