@@ -39,6 +39,20 @@ describe('MCP server', () => {
     expect(whoami?.annotations?.readOnlyHint).toBe(true);
   });
 
+  it('lists the step 5 tools', async () => {
+    const { tools } = await (await connect(session())).listTools();
+    expect(tools.map((t) => t.name).sort()).toEqual(['create_page', 'create_project', 'get_page', 'list_pages', 'list_projects', 'whoami']);
+  });
+
+  it('a read-only token can’t create anything', async () => {
+    const client = await connect(session({ scope: 'read' }));
+    for (const [name, args] of [['create_project', { name: 'X' }], ['create_page', { title: 'Y', project_id: 'p1' }]] as const) {
+      const res = await client.callTool({ name, arguments: args });
+      expect(res.isError).toBe(true);
+      expect((res.content as { text: string }[])[0]!.text).toContain('read only');
+    }
+  });
+
   it('whoami says who the agent works as and what it may do', async () => {
     const res = await (await connect(session())).callTool({ name: 'whoami', arguments: {} });
     expect((res.content as { text: string }[])[0]!.text).toBe('Connected to Notevra as Anik, with the token “My Claude” (read and change).');
