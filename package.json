@@ -31,7 +31,8 @@
     "db:diff": "supabase db diff -f",
     "db:verify": "bash supabase/tests/sync-scenarios.sh && bash supabase/tests/comment-scenarios.sh && bash supabase/tests/agent-token-scenarios.sh",
     "db:prod:login": "npx supabase login && npx supabase link --project-ref xkarfcsghyfvvawmclkd",
-    "db:push": "npx supabase db push"
+    "db:push": "npx supabase db push",
+    "mcp:verify": "node supabase/tests/mcp-scenarios.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
