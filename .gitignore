@@ -9,6 +9,7 @@ coverage
 .env
 .env.*
 !.env.example
+.dev.vars
 SUPABASE_PRODUCTION.md
 
 # Local caches and tool state
