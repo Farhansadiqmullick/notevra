@@ -73,6 +73,13 @@ Every page can carry a status, owner, assignee, due date, priority, tags and lin
 Press **⌘K** (or **Ctrl+K**) to search every page, jump to one, or insert a block. Search runs on
 your device, so it works offline too.
 
+### Work with your AI agent
+
+- Let **Claude**, **GitHub Copilot**, **Gemini** or **Codex** read and manage your tasks and pages:
+  "Add a task to call Rahim tomorrow", "Show what's due this week", "Tick off the design review".
+- The agent works as you, with your permissions only, and can never delete anything forever.
+  See [Connect an AI agent](#connect-an-ai-agent).
+
 ### Images and video
 
 - Paste screenshots and photos straight into a page. They shrink on your device to save space.
@@ -108,6 +115,40 @@ your device, so it works offline too.
 
 - Email and password, or **Continue with Google**.
 - Updates wait for you: a new version never reloads the app while you're typing.
+
+---
+
+## Connect an AI agent
+
+Notevra has an **MCP server**, the standard way AI agents connect to apps. Set it up once and every
+chat with your agent can use Notevra.
+
+1. In Notevra, open **Settings → Connected agents** and create a token. Choose **Read only** or
+   **Read and change**, and when it expires.
+2. Pick your agent and click **Copy setup**. The address and your token are already filled in.
+3. Paste it where your agent keeps its settings:
+
+| Agent | Where to paste |
+| --- | --- |
+| **Claude Code** | Run the copied command in a terminal. |
+| **GitHub Copilot** (VS Code) | Command Palette → *MCP: Open User Configuration*. Then use Copilot Chat in Agent mode. |
+| **Gemini CLI** | `~/.gemini/settings.json` |
+| **Codex** | `~/.codex/config.toml` |
+
+Then just ask, in a new chat: *"In Notevra, show my open tasks."*
+
+**What an agent can do:** list your projects, pages and tasks; read a page; create projects, pages
+and tasks; edit, tick and assign tasks; archive; move tasks and pages to Trash and bring them back.
+
+**How it stays safe**
+
+- The agent works **as you**: it sees and changes only what you can. A guest's agent can only read.
+- **Nothing is deleted forever.** Deleting moves things to Trash, and they can be restored.
+- A token can be **read only**, it **expires**, and you can **revoke** it any time. The agent is
+  shut out on its next request.
+- **Recent changes** on each token shows what that agent did.
+- Each token can make up to 60 requests a minute.
+- Use one token per agent, so each has its own history and can be revoked on its own.
 
 ---
 

@@ -8,11 +8,12 @@ import AppearanceSettings from './AppearanceSettings.vue';
 import TagsSettings from './TagsSettings.vue';
 import SyncSettings from './SyncSettings.vue';
 import NotificationSettings from './NotificationSettings.vue';
+import AgentsSettings from './AgentsSettings.vue';
 import AboutSettings from './AboutSettings.vue';
 
 const ui = useUiStore();
 
-type Section = 'profile' | 'appearance' | 'tags' | 'sync' | 'notifications' | 'about';
+type Section = 'profile' | 'appearance' | 'tags' | 'sync' | 'notifications' | 'agents' | 'about';
 const section = ref<Section>('profile');
 const sections: { id: Section; label: string }[] = [
   { id: 'profile', label: 'Profile' },
@@ -20,6 +21,7 @@ const sections: { id: Section; label: string }[] = [
   { id: 'tags', label: 'Tags' },
   { id: 'sync', label: 'Sync & Storage' },
   { id: 'notifications', label: 'Notifications' },
+  { id: 'agents', label: 'Connected agents' },
   { id: 'about', label: 'About' },
 ];
 </script>
@@ -48,6 +50,7 @@ const sections: { id: Section; label: string }[] = [
         <TagsSettings v-else-if="section === 'tags'" />
         <SyncSettings v-else-if="section === 'sync'" />
         <NotificationSettings v-else-if="section === 'notifications'" />
+        <AgentsSettings v-else-if="section === 'agents'" />
         <AboutSettings v-else />
       </div>
     </div>

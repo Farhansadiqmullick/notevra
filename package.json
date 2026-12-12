@@ -7,6 +7,7 @@
     "dev": "vite --port 5173",
     "build": "vite build",
     "preview": "vite preview --port 4173 --strictPort",
+    "mcp:dev": "npx wrangler pages dev dist --port 8788",
     "pwa": "npm run build && npm run preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -28,15 +29,17 @@
     "db:seed:users": "node scripts/seed-dev-users.mjs",
     "db:status": "supabase status",
     "db:diff": "supabase db diff -f",
-    "db:verify": "bash supabase/tests/sync-scenarios.sh && bash supabase/tests/comment-scenarios.sh",
+    "db:verify": "bash supabase/tests/sync-scenarios.sh && bash supabase/tests/comment-scenarios.sh && bash supabase/tests/agent-token-scenarios.sh",
     "db:prod:login": "npx supabase login && npx supabase link --project-ref xkarfcsghyfvvawmclkd",
-    "db:push": "npx supabase db push"
+    "db:push": "npx supabase db push",
+    "mcp:verify": "node supabase/tests/mcp-scenarios.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/lora": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@noble/hashes": "^2.3.0",
     "@supabase/supabase-js": "^2.112.4",
     "@tauri-apps/plugin-deep-link": "^2.6.3",
@@ -46,7 +49,8 @@
     "dexie": "^4.0.8",
     "fflate": "^0.8.3",
     "pinia": "^2.2.2",
-    "vue": "^3.5.0"
+    "vue": "^3.5.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

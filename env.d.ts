@@ -20,6 +20,8 @@ interface ImportMetaEnv {
   readonly VITE_SYNC_DIAGNOSTICS?: string;
   // image API base for local dev against `wrangler pages dev`, e.g. http://localhost:8788/api/images
   readonly VITE_IMAGE_API_URL?: string;
+  // MCP address shown in Settings → Connected agents for local dev, e.g. http://127.0.0.1:8788/mcp
+  readonly VITE_MCP_URL?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;
