@@ -67,8 +67,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico}'],
         /** single-page app: any navigation resolves to the shell, which then reads IndexedDB */
         navigateFallback: 'index.html',
-        // its own page: serving the shell here would strand the desktop sign-in code in the web app
-        navigateFallbackDenylist: [/^\/desktop-signed-in/],
+        // own pages: the desktop sign-in hand-off, and /s/ plan links served by a Pages Function
+        navigateFallbackDenylist: [/^\/desktop-signed-in/, /^\/s\//],
         /** drop precaches from older builds instead of letting them accumulate in the user's quota */
         cleanupOutdatedCaches: true,
         /**

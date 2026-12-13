@@ -8,6 +8,7 @@ import ShelfCard from './sync/ShelfCard.vue';
 import StorageCard from './sync/StorageCard.vue';
 import DiagnosticsCard from './sync/DiagnosticsCard.vue';
 import ImportCard from './sync/ImportCard.vue';
+import PlanLinkCard from './sync/PlanLinkCard.vue';
 import DevToolsCard from './sync/DevToolsCard.vue';
 
 const sync = useSyncStore();
@@ -33,6 +34,7 @@ const ui = useUiStore();
   <StorageCard />
   <DiagnosticsCard />
   <ImportCard />
+  <PlanLinkCard />
   <DevToolsCard />
 </template>
 
