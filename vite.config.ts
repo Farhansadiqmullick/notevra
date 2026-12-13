@@ -3,6 +3,10 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// mermaid and the libraries only it loads; their chunks go to assets/mermaid/
+const MERMAID_MODULE =
+  /[\\/]node_modules[\\/](mermaid|@mermaid-js|cytoscape[^\\/]*|katex|elkjs|d3[^\\/]*|dagre-d3-es|khroma|langium|chevrotain[^\\/]*|@chevrotain|roughjs)[\\/]/;
+
 // Minimal Vite config. '@' → /src, matching every import in the codebase.
 export default defineConfig({
   plugins: [
@@ -65,6 +69,15 @@ export default defineConfig({
          * broken: the shell loads, and every heading renders in a system fallback.
          */
         globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico}'],
+        // mermaid is MBs: cached on the first diagram drawn, not at install
+        globIgnores: ['assets/mermaid/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/assets/mermaid/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'mermaid', expiration: { maxEntries: 200 } },
+          },
+        ],
         /** single-page app: any navigation resolves to the shell, which then reads IndexedDB */
         navigateFallback: 'index.html',
         // own pages: the desktop sign-in hand-off, and /s/ plan links served by a Pages Function
@@ -90,6 +103,14 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        chunkFileNames: (chunk) =>
+          chunk.moduleIds.some((id) => MERMAID_MODULE.test(id)) ? 'assets/mermaid/[name]-[hash].js' : 'assets/[name]-[hash].js',
+      },
     },
   },
 

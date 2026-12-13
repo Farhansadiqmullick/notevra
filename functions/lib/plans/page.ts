@@ -24,8 +24,11 @@ function blockHtml(b: ClipBlock): string {
     }
     case 'bulleted':
       return `<ul>${(b.props.items as string[]).map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`;
-    case 'code':
-      return `<pre><code>${escapeHtml(String(b.props.code ?? ''))}</code></pre>`;
+    case 'code': {
+      const pre = `<pre><code>${escapeHtml(String(b.props.code ?? ''))}</code></pre>`;
+      if (b.props.language !== 'mermaid') return pre;
+      return `<p class="note">Add this plan to your Notevra to see this flowchart as a diagram.</p>\n${pre}`;
+    }
     default:
       return `<p>${escapeHtml(b.text)}</p>`;
   }
@@ -101,6 +104,7 @@ p { margin: 6px 0; }
 .pri { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-left: 6px; }
 .pri-high { color: #d9485f; }
 ul { margin: 6px 0; padding-left: 22px; }
+.note { padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--ink); font-size: 14px; }
 pre { overflow-x: auto; padding: 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 13px; line-height: 1.5; }
 footer { max-width: 760px; margin: 0 auto 32px; padding: 0 32px; color: var(--muted); font-size: 13px; }
 footer a { color: inherit; }
