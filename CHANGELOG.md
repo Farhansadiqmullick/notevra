@@ -3,7 +3,12 @@
 Every change someone using Notevra would notice. Newest first.
 Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [1.8.0] — 2026-12-13
+
+### Added
+- **Plans from Brief to Plan open in Notevra.** A Brief to Plan link opens at `/s/…` as a read-only page: summary, phases with their tasks, open questions and the flowchart (as Mermaid text for now). Once the plan is finished in Brief to Plan, anyone with the link can read it for 7 days without an account.
+- **Add to my Notevra**: sign in, name the page, pick its type and put it in Personal or any project you administer. It becomes a normal page you can edit.
+- **Settings → Sync & data → Brief to Plan**: paste a plan link to add it again later, for as long as Brief to Plan keeps the plan. If it's already in one of your pages, Notevra says where and opens it instead of adding it twice.
 
 ### Added
 - **Plans from Brief to Plan open in Notevra.** A Brief to Plan link opens at `/s/…` as a read-only page: summary, phases with their tasks, open questions and the flowchart (as Mermaid text for now). Once the plan is finished in Brief to Plan, anyone with the link can read it for 7 days without an account.
