@@ -5,3 +5,7 @@ SUPABASE_URL=http://127.0.0.1:54321
 SUPABASE_ANON_KEY=sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
 # Your local key: supabase/signing_keys.json on one line, in single quotes. Never the production key.
 SUPABASE_JWT_PRIVATE_JWK='[{"kty":"EC","kid":"…","d":"…","crv":"P-256","x":"…","y":"…"}]'
+# Brief to Plan links (/s/<slug>, /api/plans/<slug>): laravel-mcp's address and its NOTEVRA_PULL_SECRET.
+# Use `php artisan serve`, not Valet's https://laravel-mcp.test (its cert and http→https redirect break the pull).
+PLAN_SOURCE_URL=http://127.0.0.1:8000
+PLAN_SOURCE_SECRET=

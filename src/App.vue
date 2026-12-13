@@ -41,6 +41,7 @@ import AuthDialog from '@/features/auth/AuthDialog.vue';
 import HistoryDialog from '@/features/history/HistoryDialog.vue';
 import UpdatePrompt from '@/features/pwa/UpdatePrompt.vue';
 import InstallSheet from '@/features/pwa/InstallSheet.vue';
+import PlanImportHost from '@/features/plans/PlanImportHost.vue';
 import SettingsPage from '@/features/settings/SettingsPage.vue';
 import TodayPage from '@/features/smart/TodayPage.vue';
 import ConflictBar from '@/app/ConflictBar.vue';
@@ -283,6 +284,9 @@ useSignIntoLibrary();
     <UpdatePrompt :lifted="showConflictBar && syncStore.conflicts.length > 0 && !ui.conflictsOpen" />
     <!-- opened by the landing page's ?install= link, or Settings → How to install -->
     <InstallSheet />
+
+    <!-- Brief to Plan: ?plan= links and Settings → Brief to Plan -->
+    <PlanImportHost @open="selectNote" />
 
     <!-- mounted unconditionally: its aria-live region must exist before the first message lands -->
     <NoticeHost />

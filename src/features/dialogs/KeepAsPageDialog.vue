@@ -5,7 +5,16 @@ import BaseButton from '@/components/primitives/BaseButton.vue';
 import { useNotesStore } from '@/stores/notes.store';
 import type { PageType } from '@/types/models';
 
-const props = withDefaults(defineProps<{ type?: PageType }>(), { type: 'planning' });
+const props = withDefaults(
+  defineProps<{ type?: PageType; heading?: string; blurb?: string; initialTitle?: string; verb?: string }>(),
+  {
+    type: 'planning',
+    heading: 'Keep as a page',
+    blurb: 'Everything in your Temp note moves to this page. The Temp note then starts empty again.',
+    initialTitle: '',
+    verb: 'Keep as',
+  },
+);
 const emit = defineEmits<{ keep: [page: { title: string; type: PageType; workspaceId: string }]; close: [] }>();
 
 const notesStore = useNotesStore();
@@ -19,7 +28,7 @@ const types: { id: PageType; name: string; desc: string }[] = [
   { id: 'single', name: 'Blank page', desc: 'An empty page. Just start writing and add any block you need.' },
 ];
 
-const title = ref('');
+const title = ref(props.initialTitle);
 const type = ref<PageType>(props.type);
 const workspaceId = ref(places.value[0]?.id ?? '');
 const nameInput = ref<HTMLInputElement | null>(null);
@@ -38,8 +47,8 @@ function keep() {
   <div class="scrim" @keydown.esc="emit('close')">
     <form class="dialog" role="dialog" aria-modal="true" aria-labelledby="keep-title" @submit.prevent="keep">
       <header class="head">
-        <h2 id="keep-title">Keep as a page</h2>
-        <p>Everything in your Temp note moves to this page. The Temp note then starts empty again.</p>
+        <h2 id="keep-title">{{ heading }}</h2>
+        <p>{{ blurb }}</p>
       </header>
 
       <div class="body">
@@ -78,7 +87,7 @@ function keep() {
         <span class="hint">You can still change the type later from the page menu.</span>
         <div class="spacer" />
         <BaseButton type="button" variant="ghost" @click="emit('close')">Cancel</BaseButton>
-        <BaseButton type="submit" variant="primary" :disabled="!ready">Keep as {{ typeName }}</BaseButton>
+        <BaseButton type="submit" variant="primary" :disabled="!ready">{{ verb }} {{ typeName }}</BaseButton>
       </footer>
     </form>
   </div>
