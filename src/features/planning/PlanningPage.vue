@@ -67,7 +67,7 @@ function goTo(id: string) {
 }
 
 async function addBlock() {
-  const id = await blockService.createBlock(props.noteId, 'textarea', {});
+  const id = await blockService.createBlock(props.noteId, 'paragraph', {});
   ui.setFocus(id);
 }
 
