@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// An Archive item's empty Content: a Text area ready to write in, saved as a block on the first key or paste.
+// An Archive item's empty Content: a text line ready to write in, saved as a block on the first key or paste.
 import EditableText from '@/components/primitives/EditableText.vue';
 import { slashAt } from '@/components/primitives/useSlashMenu';
 import { blockService } from '@/services/block.service';
@@ -17,7 +17,7 @@ async function start(text: string) {
   pending = text;
   try {
     let written = text;
-    const id = await blockService.createBlock(props.item.noteId, 'textarea', { parentBlock: props.item.id, text: written });
+    const id = await blockService.createBlock(props.item.noteId, 'paragraph', { parentBlock: props.item.id, text: written });
     // handed over at once, so the new row claims the caret as it mounts; a `/` opens the menu there
     ui.setFocus(id, { withSlash: slashAt(written)?.start === 0 });
     while (pending !== written) {

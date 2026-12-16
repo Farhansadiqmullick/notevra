@@ -17,6 +17,9 @@ import { blockService } from '@/services/block.service';
 import { attachmentService } from '@/services/attachment.service';
 import { useImageSource } from '@/composables/useImageSource';
 import { useLiveQuery } from '@/composables/useLiveQuery';
+import { useReadOnly } from '@/composables/useReadOnly';
+import { deleteWithUndo } from '@/composables/useUndoableDelete';
+import AppIcon from '@/components/primitives/AppIcon.vue';
 import { MAX_UPLOAD_BYTES, ImageProcessingError } from '@/core/media/imageProcessing';
 import { imageLink } from '@/core/media/remoteImages';
 import { useNoticeStore } from '@/stores/notice.store';
@@ -48,6 +51,12 @@ const error = ref('');
 const failed = ref(false);
 const linking = ref(false);
 const notices = useNoticeStore();
+const readOnly = useReadOnly();
+
+async function removeBlock() {
+  if (ui.editingBlockId === props.block.id) ui.setEditing(null);
+  await deleteWithUndo([props.block.id]);
+}
 
 async function copyLink() {
   const cs = attachmentId.value;
@@ -148,6 +157,9 @@ async function clearImage() {
     <!-- empty / broken -->
     <template v-else>
       <div class="empty" :class="{ broken: failed }">
+        <button v-if="!readOnly && !busy" class="drop" title="Delete image block" aria-label="Delete image block" @click="removeBlock">
+          <AppIcon name="trash" />
+        </button>
         <div v-if="busy" class="busy">Processing image…</div>
         <template v-else>
           <Dropzone
@@ -189,7 +201,14 @@ async function clearImage() {
 .tools button:hover { border-color: var(--border-hover); color: var(--ink-body); }
 .badge { background: var(--success-tint); color: var(--success-deep); border-radius: var(--r-tag); padding: 3px 7px; font: 700 9.5px var(--font-ui); }
 
-.empty { border: 1px solid var(--border); border-radius: var(--r-item); padding: 14px; background: var(--surface-subtle); }
+.empty { position: relative; border: 1px solid var(--border); border-radius: var(--r-item); padding: 14px; background: var(--surface-subtle); }
+.drop {
+  position: absolute; inset-block-start: 6px; inset-inline-end: 6px; z-index: 1;
+  display: grid; place-items: center; inline-size: 28px; block-size: 28px;
+  border: none; background: none; cursor: pointer; border-radius: var(--r-control);
+  color: var(--ink-faint); font-size: 13px; line-height: 0;
+}
+.drop:hover { background: var(--danger-tint); color: var(--danger-deep); }
 .empty.broken { border-color: var(--warn-tint-border); }
 .busy { block-size: 120px; display: grid; place-items: center; font: 600 12px var(--font-ui); color: var(--ink-muted); }
 .pending .busy { text-align: center; padding-inline: 12px; }
