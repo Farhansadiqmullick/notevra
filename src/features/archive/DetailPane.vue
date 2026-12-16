@@ -150,7 +150,9 @@ const { root, onContentPaste } = useDetailContent(children);
 
 .saved { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px; font: 500 11.5px var(--font-ui); color: var(--ink-faint); }
 
-.body { flex: 1; overflow-y: auto; padding: 26px 32px 40px; max-width: 720px; }
+/* the padding centres a 760px column so the scrollbar stays at the pane's edge */
+.body { flex: 1; overflow-y: auto; padding: 26px max(32px, calc((100% - 760px) / 2)) 40px; }
+@media (min-width: 1600px) { .body { padding-inline: max(40px, calc((100% - 860px) / 2)); } }
 .title { font: 800 23px/1.2 var(--font-ui); letter-spacing: -0.4px; color: var(--ink); margin: 0 0 18px; }
 
 .detlabel { font: 700 10px var(--font-ui); letter-spacing: 0.6px; color: var(--ink-faint); }

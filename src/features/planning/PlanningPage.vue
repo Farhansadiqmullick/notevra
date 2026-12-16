@@ -284,6 +284,7 @@ const railKey = shortcut('\\');
 .docscroll { flex: 1; min-block-size: 0; overflow-y: auto; }
 .doc { max-width: 640px; inline-size: 100%; margin: 0 auto; padding: 34px 28px 40px; }
 @media (max-width: 1180px) { .doc { padding-inline: 18px; } }
+@media (min-width: 1600px) { .doc { max-width: 760px; } }
 /* title and body read as two parts of the page */
 .doc-body { margin-block-start: 8px; padding-block-start: 22px; border-block-start: 1px solid var(--divider-faint); }
 .doc { animation: doc-in 280ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }

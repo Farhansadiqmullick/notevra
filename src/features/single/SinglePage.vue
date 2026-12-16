@@ -186,6 +186,7 @@ const railKey = shortcut('\\');
 .doc { max-width: 600px; inline-size: 100%; margin: 0 auto; padding: 44px 28px 40px; }
 /* narrow windows: give the text the gutters back rather than the margins */
 @media (max-width: 1180px) { .doc { padding-inline: 18px; } }
+@media (min-width: 1600px) { .doc { max-width: 720px; } }
 .metarow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 20px; }
 /* same as Planning: no chips and no edited stamp means no row, rather than a 20px hole */
 .metarow:empty { display: none; }
