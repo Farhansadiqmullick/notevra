@@ -44,7 +44,7 @@ describe('MCP server', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       'add_comment', 'archive_page', 'archive_task', 'assign_task', 'complete_task', 'create_page', 'create_project', 'create_task',
       'delete_page', 'delete_task', 'get_page', 'list_members', 'list_pages', 'list_projects', 'list_tasks', 'move_page', 'restore_page',
-      'restore_task', 'update_task', 'whoami',
+      'restore_task', 'set_page_text', 'update_task', 'whoami',
     ]);
   });
 
@@ -58,6 +58,7 @@ describe('MCP server', () => {
       ['archive_page', { page_id: 'n1' }], ['delete_page', { page_id: 'n1' }],
       ['restore_task', { task_id: 't1' }], ['restore_page', { page_id: 'n1' }],
       ['move_page', { page_id: 'n1', project_id: 'w2' }], ['add_comment', { page_id: 'n1', text: 'Hi' }],
+      ['set_page_text', { page_id: 'n1', text: 'Rules' }],
     ] as const) {
       const res = await client.callTool({ name, arguments: args });
       expect(res.isError).toBe(true);
