@@ -265,8 +265,8 @@ onUnmounted(() => document.removeEventListener('mousedown', onDocMouseDown));
 
 /* multi-select: a clear wash and an accent edge, so every marked row is obvious */
 .blk.selected {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 .blk.selected .handle { opacity: 1; color: var(--accent); }
 /* the block whose comments are open */

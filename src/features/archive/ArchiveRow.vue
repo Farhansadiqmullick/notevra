@@ -232,10 +232,11 @@ function capitalize(s: string) {
 .arow.editing .title { cursor: text; }
 .arow.selected .title { font-weight: 600; }
 /* marked for a group action: the same wash and edge as a marked block on a Single page */
-.arow.marked {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+.arow.marked, .arow.marked:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: var(--accent);
 }
+.arow.marked .title { font-weight: 700; color: var(--ink); }
 /*
  * Done text is DIMMED BY COLOUR, not by opacity, and the placeholder is dimmed with it.
  *
