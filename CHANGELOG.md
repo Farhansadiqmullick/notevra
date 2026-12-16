@@ -3,6 +3,11 @@
 Every change someone using Notevra would notice. Newest first.
 Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer](https://semver.org).
 
+## [1.9.1] — 2026-12-16
+
+### Added
+- **Connected agents can update a page's text.** A new `set_page_text` tool replaces the text of a page's main Text area, or adds one at the top if the page has none. Tasks and other lines stay as they are, and sending the same text again changes nothing. It needs a "Read and change" token, like every other change.
+
 ## [1.9.0] — 2026-12-16
 
 ### Added

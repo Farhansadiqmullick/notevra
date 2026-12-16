@@ -22,7 +22,7 @@ export interface Task {
   archived: boolean;
 }
 
-interface BlockRow {
+export interface BlockRow {
   id: string;
   note_id: string;
   parent_block: string | null;
@@ -35,7 +35,7 @@ interface BlockRow {
   deleted_at: string | null;
 }
 
-const BLOCK_COLUMNS = 'id, note_id, parent_block, position, type, text, checked, props, version, deleted_at';
+export const BLOCK_COLUMNS = 'id, note_id, parent_block, position, type, text, checked, props, version, deleted_at';
 
 /** Same as the app's initialsOf: first and last word, or the first two letters. */
 export function initialsOf(name: string): string {
@@ -118,7 +118,7 @@ async function readBlock(db: SupabaseClient, id: string): Promise<BlockRow> {
 }
 
 /** The full row as the app sends it: every device applies the same snapshot. */
-function payloadOf(b: Omit<BlockRow, 'version' | 'deleted_at'>): Record<string, unknown> {
+export function payloadOf(b: Omit<BlockRow, 'version' | 'deleted_at'>): Record<string, unknown> {
   return { note_id: b.note_id, parent_block: b.parent_block, position: b.position, type: b.type, text: b.text, checked: b.checked, props: b.props ?? {} };
 }
 
