@@ -1,7 +1,7 @@
 {
   "name": "notevra",
   "private": true,
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Offline-first notes, tasks and planning app that saves to your device and syncs later. Web (PWA), Mac and Windows.",
   "type": "module",
   "scripts": {

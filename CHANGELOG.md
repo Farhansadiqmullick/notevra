@@ -3,6 +3,22 @@
 Every change someone using Notevra would notice. Newest first.
 Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer](https://semver.org).
 
+## [1.9.0] — 2026-12-16
+
+### Added
+- **Mermaid diagrams.** A code block in Mermaid opens as a drawn diagram, with a **Code / Diagram** button to switch, remembered per block. A Brief to Plan flowchart shows as a diagram once the plan is added to Notevra, and the `/s/…` plan page says so above the flowchart.
+- Diagrams follow your light/dark mode and colour palette. If a diagram has a mistake, it says "Couldn't draw this diagram" and shows the code.
+- **Code blocks** have a **Text** button that turns them back into normal text, keeping the line breaks, and a delete button. Backspace in an empty code block deletes it too. Both can be undone.
+- An empty image placeholder can be deleted, with Undo.
+- The search sheet and the ⌘K palette have a ✕ close button.
+
+### Changed
+- Tapping or clicking outside search or the ⌘K palette no longer closes it, so a stray tap doesn't lose your search. Close it with ✕, Esc or by opening a result. Esc closes the ⌘K palette even after you've clicked away from the search field.
+- New Single and Planning pages, and an empty Archive item's Content, start with a text line, not a Text area. List pages still start with a task.
+- The reading column is centred and grows on wide windows, in Archive's detail pane and on Single and Planning pages.
+- Rows and blocks marked with Cmd/Ctrl-click are much easier to see: a stronger highlight, a solid edge and a bold title.
+- The first diagram you open downloads the drawing library once; after that, diagrams work offline. Installing Notevra stays as small as before.
+
 ## [1.8.0] — 2026-12-13
 
 ### Added
