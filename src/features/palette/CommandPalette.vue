@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // ⌘K surface: search results and JUMP TO, keyboard-first. ui.store owns opening and closing.
-import { onMounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { useUiStore } from '@/stores/ui.store';
 import { useCommandPalette } from '@/composables/useCommandPalette';
 import TypeGlyph from '@/components/primitives/TypeGlyph.vue';
@@ -9,7 +9,17 @@ import AppIcon from '@/components/primitives/AppIcon.vue';
 const ui = useUiStore();
 const p = useCommandPalette();
 const input = ref<HTMLInputElement | null>(null);
-onMounted(() => input.value?.focus());
+// on the window, so Esc still closes it after focus has left the field
+function onKey(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  ui.closePalette();
+}
+onMounted(() => {
+  input.value?.focus();
+  window.addEventListener('keydown', onKey);
+});
+onUnmounted(() => window.removeEventListener('keydown', onKey));
 
 /** split a label into plain/highlighted segments for the current query (no v-html) */
 function segments(text: string): { t: string; hit: boolean }[] {
@@ -44,7 +54,6 @@ function segments(text: string): { t: string; hit: boolean }[] {
           @keydown.down.prevent="p.move(1)"
           @keydown.up.prevent="p.move(-1)"
           @keydown.enter.prevent="p.runActive()"
-          @keydown.esc.prevent="ui.closePalette()"
         />
         <button class="x" title="Close" aria-label="Close search" @click="ui.closePalette()"><AppIcon name="close" /></button>
       </div>
