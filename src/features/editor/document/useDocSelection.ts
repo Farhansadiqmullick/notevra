@@ -1,5 +1,6 @@
 // Page-wide block selection: ⌘A, a mouse drag across blocks, and marks on the selected blocks.
-import { computed, onMounted, onUnmounted, type ComputedRef, type Ref } from 'vue';
+import { computed, onMounted, onUnmounted, watch, type ComputedRef, type Ref } from 'vue';
+import { selectionRange } from '@/components/primitives/editable/caret';
 import { useUiStore } from '@/stores/ui.store';
 import { useReadOnly } from '@/composables/useReadOnly';
 import { blockService } from '@/services/block.service';
@@ -9,11 +10,13 @@ import type { BlockRow } from '@/core/db/schema';
 // blocks whose `text` is the words on screen
 const TEXT_TYPES = ['paragraph', 'task', 'heading', 'quote', 'callout', 'textarea', 'toggle'];
 
+/** @param pageWide false for a list that isn't the page's main one: ⌘A works only from inside it */
 export function useDocSelection(
   root: Ref<HTMLElement | null>,
   props: { readonly blocks: BlockRow[] },
   order: ComputedRef<string[]>,
   selectedInOrder: ComputedRef<string[]>,
+  pageWide = true,
 ) {
   const ui = useUiStore();
   // a read-only page keeps the browser's own text selection, never a block selection
@@ -34,9 +37,10 @@ export function useDocSelection(
     const inDoc = !!t && !!root.value?.contains(t);
     if (t?.isContentEditable && inDoc) {
       const text = t.textContent ?? '';
-      const selected = window.getSelection()?.toString().length ?? 0;
-      if (text && selected < text.length) return;
-    } else if (!inDoc && (t?.isContentEditable || t?.closest('input, textarea, select'))) {
+      // measured on the range: the selection's own string leaves out hidden ** markers, so it never looked complete
+      const at = selectionRange(t);
+      if (text && (!at || at.end - at.start < text.length)) return;
+    } else if (!inDoc && (!pageWide || t?.isContentEditable || t?.closest('input, textarea, select'))) {
       return; // search boxes and title fields keep ⌘A for their own text
     }
     if (!order.value.length) return;
@@ -85,10 +89,12 @@ export function useDocSelection(
     startId = null;
   }
 
-  onMounted(() => {
-    window.addEventListener('keydown', onKeydown);
-    root.value?.addEventListener('mousedown', onMouseDown);
-  });
+  onMounted(() => window.addEventListener('keydown', onKeydown));
+  // follows the root, which comes and goes in the Archive detail
+  watch(root, (el, old) => {
+    old?.removeEventListener('mousedown', onMouseDown);
+    el?.addEventListener('mousedown', onMouseDown);
+  }, { immediate: true, flush: 'post' });
   onUnmounted(() => {
     window.removeEventListener('keydown', onKeydown);
     root.value?.removeEventListener('mousedown', onMouseDown);

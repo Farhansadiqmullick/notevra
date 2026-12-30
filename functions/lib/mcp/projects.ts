@@ -29,7 +29,7 @@ export async function movePage(db: SupabaseClient, device: string, pageId: strin
     if (n.workspace_id === toProjectId) throw new NotevraError('The page is already in that project.');
     try {
       await push(db, device, [{
-        id: crypto.randomUUID(), entity: 'note', entityId: pageId, type: 'UpdateNote', version: n.version + 1,
+        id: crypto.randomUUID(), entity: 'note', entityId: pageId, type: 'UpdateNote', version: n.version + 1, base: n.version,
         payload: { workspace_id: toProjectId, title: n.title, type: n.type, properties: n.properties ?? {}, archived: n.archived, favorite: n.favorite },
       }]);
       return { title: n.title };

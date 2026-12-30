@@ -8,6 +8,7 @@
 import { computed } from 'vue';
 import BrandMark from './BrandMark.vue';
 import { useGroupRename } from './useGroupRename';
+import { useProjectDrag } from './useProjectDrag';
 import TypeGlyph from '@/components/primitives/TypeGlyph.vue';
 import { shortcut } from '@/utils/platform';
 import type { SmartList, SidebarGroup } from '@/types/models';
@@ -49,6 +50,7 @@ const emit = defineEmits<{
   selectSmartList: [id: string];
   selectNote: [id: string];
   toggleGroup: [id: string];
+  reorderProjects: [ids: string[]];
   noteMenu: [payload: { id: string; x: number; y: number }];
   openArchive: [];
   openSettings: [];
@@ -78,6 +80,11 @@ const sections = computed(() => [
 const { renamingId, renameDraft, renameInput, startRename, commitRename, startRenameById } = useGroupRename(
   () => props.groups,
   (payload) => emit('renameGroup', payload),
+);
+
+const { dragging, dropClass, onDragStart, onDragOver, onDrop, endDrag, step } = useProjectDrag(
+  () => props.groups,
+  (ids) => emit('reorderProjects', ids),
 );
 
 // any project opens the menu, members included; PERSONAL has none
@@ -159,9 +166,31 @@ function clearHold() {
           </button>
         </div>
 
-        <section v-for="g in s.groups" :key="g.id" class="group" :class="{ project: !g.personal }">
-          <div class="group-head" :class="{ project: !g.personal }" @contextmenu="onGroupContext(g, $event)">
-            <button type="button" class="group-toggle" :aria-expanded="!g.collapsed" @click="emit('toggleGroup', g.id)" @keydown.delete.self.prevent="onGroupDeleteKey(g)">
+        <section
+          v-for="g in s.groups"
+          :key="g.id"
+          class="group"
+          :class="[{ project: !g.personal, dragging: dragging === g.id }, dropClass(g.id)]"
+          @dragover="onDragOver(g, $event)"
+          @drop="onDrop"
+        >
+          <div
+            class="group-head"
+            :class="{ project: !g.personal }"
+            :draggable="!g.personal && renamingId !== g.id"
+            @dragstart="onDragStart(g, $event)"
+            @dragend="endDrag"
+            @contextmenu="onGroupContext(g, $event)"
+          >
+            <button
+              type="button"
+              class="group-toggle"
+              :aria-expanded="!g.collapsed"
+              @click="emit('toggleGroup', g.id)"
+              @keydown.delete.self.prevent="onGroupDeleteKey(g)"
+              @keydown.alt.up.self.prevent="step(g, -1)"
+              @keydown.alt.down.self.prevent="step(g, 1)"
+            >
               <svg class="caret" :class="{ open: !g.collapsed }" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
               <!-- the input lives outside any button: an input inside a button is invalid and swallows clicks -->
               <input
@@ -342,6 +371,9 @@ svg.ic24 { stroke-width: 2.1; }
 }
 .section-title { flex: 1; }
 
+.group.dragging { opacity: 0.45; }
+.group.drop-before { box-shadow: 0 -2px 0 var(--accent); }
+.group.drop-after { box-shadow: 0 2px 0 var(--accent); }
 .group-head { display: flex; align-items: center; gap: 2px; padding-inline-end: 12px; }
 .group-head.project { padding-inline-start: 14px; min-block-size: 30px; }
 .group-toggle {

@@ -31,6 +31,10 @@ import ShareDialog from '@/features/dialogs/ShareDialog.vue';
 import NewPageDialog from '@/features/dialogs/NewPageDialog.vue';
 import TitlePromptDialog from '@/features/dialogs/TitlePromptDialog.vue';
 import NoteContextMenu from '@/features/dialogs/NoteContextMenu.vue';
+import MoveToProjectDialog from '@/features/dialogs/MoveToProjectDialog.vue';
+import { usePageMove } from '@/app/usePageMove';
+import { applyOrder } from '@/core/projectOrder';
+import { useProjectOrderStore } from '@/stores/projectOrder.store';
 import ArchivedNotesDialog from '@/features/dialogs/ArchivedNotesDialog.vue';
 import InvitationPrompt from '@/features/dialogs/InvitationPrompt.vue';
 import CommandPalette from '@/features/palette/CommandPalette.vue';
@@ -48,6 +52,7 @@ import ConflictBar from '@/app/ConflictBar.vue';
 
 const { isMobile } = useBreakpoint();
 const notesStore = useNotesStore();
+const projectOrder = useProjectOrderStore();
 const syncStore = useSyncStore();
 const ui = useUiStore();
 const auth = useAuthStore();
@@ -74,7 +79,7 @@ const collapsed = ref<Set<string>>(new Set());
 // the Temp note is reached from its row at the top, so it is not listed twice
 const tempNoteId = computed(() => notesStore.notes.find(isTempNote)?.id ?? null);
 const groups = computed(() =>
-  notesStore.groups.map((g) => ({
+  applyOrder(notesStore.groups, projectOrder.ids).map((g) => ({
     ...g,
     notes: g.notes.filter((n) => n.id !== tempNoteId.value),
     collapsed: collapsed.value.has(g.id),
@@ -133,6 +138,7 @@ const { projectMenu, sharingProject, renameFromMenu, inviteFromMenu, deleteFromM
 
 // note context menu (right-click / long-press) + Archive dialog
 const { noteMenu, menuNote, menuShared, menuArchive, menuUnarchive, menuDelete, menuTogglePin, fallbackAfterRemove } = usePageMenu();
+const { moving, moveTargets, canMove, openMove, askMove } = usePageMove(noteMenu, menuNote);
 const { quickDeletePage, quickDeleteProject, showArchive, archiveTab, openArchive, openArchivedNote, openTrashedNote } =
   useArchiveActions(fallbackAfterRemove);
 
@@ -174,6 +180,7 @@ useSignIntoLibrary();
         :archive-count="notesStore.archiveCounts.archived"
         @select-note="selectNote"
         @toggle-group="toggleGroup"
+        @reorder-projects="projectOrder.setOrder"
         @new-page-in="openNewPage($event)"
         @new-project="createProject"
         @rename-group="workspaceService.renameProject($event.id, $event.name)"
@@ -303,11 +310,20 @@ useSignIntoLibrary();
       :x="noteMenu.x"
       :y="noteMenu.y"
       @open="selectNote(noteMenu!.id); noteMenu = null"
+      :can-move="canMove"
       @toggle-pin="menuTogglePin"
+      @move="openMove"
       @archive="menuArchive"
       @unarchive="menuUnarchive"
       @delete="menuDelete"
       @close="noteMenu = null"
+    />
+    <MoveToProjectDialog
+      v-if="moving"
+      :note-title="moving.title"
+      :targets="moveTargets"
+      @move="askMove"
+      @close="moving = null"
     />
     <ArchivedNotesDialog
       v-if="showArchive"

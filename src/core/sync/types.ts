@@ -19,6 +19,8 @@ export interface Operation {
   payload: Record<string, unknown>;
   /** the local version this operation produced — the server compares it to its own */
   version: number;
+  /** the server version this edit was made on, so an old project id isn't read as a move */
+  base?: number;
   createdAt: number;
 }
 
@@ -29,7 +31,8 @@ export interface Operation {
  * "keep theirs") instead of a merge dialog full of Git vocabulary.
  */
 export type PushOutcome =
-  | { id: string; status: 'ack'; version: number }
+  // workspaceId: the page had moved, so the server kept it there and took only the edit
+  | { id: string; status: 'ack'; version: number; workspaceId?: string }
   | { id: string; status: 'conflict'; serverVersion: number; serverPayload: Record<string, unknown> }
   /**
    * The entity this operation edits was DELETED by someone else

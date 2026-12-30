@@ -2,7 +2,7 @@
 import { db, type BlockRow } from '@/core/db/schema';
 import { blockService } from '@/services/block.service';
 import { useUiStore } from '@/stores/ui.store';
-import { envelopeFromHtml, CLIP_FORMAT, CLIP_VERSION, type ClipBlock } from '@/core/editor/clipboard';
+import { CLIP_FORMAT, CLIP_VERSION, type ClipBlock } from '@/core/editor/clipboard';
 import { isMultiLine, isMarkdownLine } from '@/core/editor/pasteMarkdown';
 
 /**
@@ -10,14 +10,14 @@ import { isMultiLine, isMarkdownLine } from '@/core/editor/pasteMarkdown';
  * @param toBlocks how the pasted text is split
  * @return true when it took the paste
  */
-export function pasteIntoEmpty(e: ClipboardEvent, into: BlockRow, toBlocks: (text: string) => ClipBlock[]): boolean {
+export function pasteIntoEmpty(e: ClipboardEvent, into: BlockRow, toBlocks: (text: string, html?: string) => ClipBlock[]): boolean {
   const target = e.target as HTMLElement | null;
   const text = e.clipboardData?.getData('text/plain') ?? '';
   const html = e.clipboardData?.getData('text/html');
   if (!target?.isContentEditable || !['task', 'paragraph', 'textarea'].includes(into.type)) return false;
-  if ((html && envelopeFromHtml(html)) || !(isMultiLine(text) || isMarkdownLine(text))) return false; // Notevra's own copies paste as before
+  if (!isMultiLine(text) && !isMarkdownLine(text)) return false;
   if ((into.text ?? '').trim() || (target.textContent ?? '').trim()) return false;
-  const blocks = toBlocks(text);
+  const blocks = toBlocks(text, html);
   if (!blocks.length) return false;
   e.preventDefault(); // before any await, or the browser has already pasted
   void land(into, blocks);
@@ -25,12 +25,12 @@ export function pasteIntoEmpty(e: ClipboardEvent, into: BlockRow, toBlocks: (tex
 }
 
 /** Several lines pasted into a one-line row that already has words go below it, not into it. */
-export function pasteBelowLine(e: ClipboardEvent, into: BlockRow, toBlocks: (text: string) => ClipBlock[]): boolean {
+export function pasteBelowLine(e: ClipboardEvent, into: BlockRow, toBlocks: (text: string, html?: string) => ClipBlock[]): boolean {
   const text = e.clipboardData?.getData('text/plain') ?? '';
   const html = e.clipboardData?.getData('text/html');
   if (!(e.target as HTMLElement | null)?.isContentEditable || !['task', 'paragraph', 'heading', 'quote', 'callout'].includes(into.type)) return false;
-  if ((html && envelopeFromHtml(html)) || !isMultiLine(text)) return false;
-  const blocks = toBlocks(text);
+  if (!isMultiLine(text)) return false;
+  const blocks = toBlocks(text, html);
   if (!blocks.length) return false;
   e.preventDefault();
   void blockService

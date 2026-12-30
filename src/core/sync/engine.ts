@@ -23,6 +23,7 @@ import { msUntilHeldDeletes, pushChunk, pushReport, resolveConflict as resolveSt
 import { blocking as quarantineBlocking } from './quarantine';
 import { record } from './syncLog';
 import { pickContent } from './reconciler';
+import { applyMoveOut } from './moveOut';
 import { attachmentService } from '@/services/attachment.service';
 import type { ConflictKeep, Operation, ResolveOptions, SyncTransport } from './types';
 
@@ -701,6 +702,7 @@ export class SyncEngine {
     if (!table) return false;
     // before the version check: a purge wins over any local edit, since the server copy is gone
     if (op.type === 'PurgeNote') return this.applyPurge(op.entityId);
+    if (op.type === 'MoveNoteOut') return applyMoveOut(op, (id) => this.applyPurge(id));
 
     const existing = (await table.get(op.entityId)) as BlockRow | NoteRow | undefined;
     if (existing && existing.version >= op.version) return false;

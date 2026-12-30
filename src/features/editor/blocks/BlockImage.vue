@@ -135,7 +135,7 @@ async function clearImage() {
     <!-- has an image -->
     <template v-if="shownSrc && !failed">
       <div class="frame">
-        <img :src="shownSrc" :alt="alt" referrerpolicy="no-referrer" loading="lazy" @error="failed = true" />
+        <img :src="shownSrc" :alt="alt" referrerpolicy="no-referrer" loading="lazy" draggable="false" @error="failed = true" />
         <div class="tools">
           <span v-if="attachmentId && !onServer" class="badge" title="Only on this device until it uploads">on-device</span>
           <button v-if="attachmentId && onServer" title="Copy a link that opens this image" :disabled="linking" @click="copyLink">

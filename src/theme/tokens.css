@@ -14,6 +14,7 @@
 /* 1 + 2 + 3 — light defaults --------------------------------------------- */
 :root,
 [data-mode='light'] {
+  --status-bar:      var(--accent-deep);
   /* surfaces */
   --page:            #eeeff4;
   --surface:         #ffffff;
@@ -122,6 +123,7 @@
   --surface:         #1e1f24;
   --surface-subtle:  #191a1e;
   --surface-sunken:  #202127;
+  --status-bar:      var(--surface);
   --surface-muted:   #2a2b31;
 
   --border:          #2c2d34;

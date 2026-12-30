@@ -5,6 +5,8 @@
 // every device pulls it, and refuses what the owner couldn't do. Agent changes carry the device id
 // agent:<token id>.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { mk } from '../../../src/core/editor/clipBlock';
+import { descriptionBlocks, fenced } from './mermaidText';
 
 export type PageType = 'single' | 'planning' | 'archive';
 export type ProjectKind = 'personal' | 'project';
@@ -16,7 +18,7 @@ export interface Project { id: string; name: string; kind: ProjectKind; role: Ro
 export interface PageSummary { id: string; title: string; type: PageType; updatedAt: string }
 export interface Page extends PageSummary { projectId: string; blocks: { id: string; type: string; text: string; checked: boolean; parent: string | null }[] }
 
-export interface Op { id: string; entity: 'workspace' | 'note' | 'block'; entityId: string; type: string; version: number; payload: Record<string, unknown> }
+export interface Op { id: string; entity: 'workspace' | 'note' | 'block'; entityId: string; type: string; version: number; base?: number; payload: Record<string, unknown> }
 interface Outcome { id: string; status: string; reason?: string }
 
 export class NotevraError extends Error {}
@@ -91,13 +93,15 @@ export async function getPage(db: SupabaseClient, pageId: string): Promise<Page 
   const note = await db.from('notes').select('id, workspace_id, title, type, updated_at').eq('id', pageId).is('deleted_at', null).maybeSingle();
   if (note.error) fail('Couldn’t read the page', note.error);
   if (!note.data) return null;
-  const blocks = await db.from('blocks').select('id, parent_block, type, text, checked').eq('note_id', pageId).is('deleted_at', null).order('position');
+  const blocks = await db.from('blocks').select('id, parent_block, type, text, checked, props').eq('note_id', pageId).is('deleted_at', null).order('position');
   if (blocks.error) fail('Couldn’t read the page', blocks.error);
   const n = note.data as { id: string; workspace_id: string; title: string; type: PageType; updated_at: string };
   return {
     id: n.id, projectId: n.workspace_id, title: n.title, type: n.type, updatedAt: n.updated_at,
-    blocks: (blocks.data as { id: string; parent_block: string | null; type: string; text: string | null; checked: boolean }[]).map((b) => ({
-      id: b.id, parent: b.parent_block, type: b.type, text: b.text ?? '', checked: b.checked,
+    blocks: (blocks.data as { id: string; parent_block: string | null; type: string; text: string | null; checked: boolean; props: { code?: string; language?: string } | null }[]).map((b) => ({
+      id: b.id, parent: b.parent_block, type: b.type, checked: b.checked,
+      // code lives in props, so without this an agent can't read back a diagram it made
+      text: b.type === 'code' && b.props?.code ? fenced(b.props) : b.text ?? '',
     })),
   };
 }
@@ -110,7 +114,7 @@ export async function createProject(db: SupabaseClient, device: string, name: st
   return id;
 }
 
-/** A new page, with the description (if any) in a Text area, as the app starts a page. Returns its id. */
+/** A new page, with the description (if any) in a Text area and its Mermaid diagrams drawn. Returns its id. */
 export async function createPage(
   db: SupabaseClient,
   device: string,
@@ -122,12 +126,12 @@ export async function createPage(
     payload: { workspace_id: input.projectId, title: input.title, type: input.type, properties: {}, archived: false, favorite: false },
   }];
   const text = input.description?.trim();
-  if (text) {
-    ops.push({
-      id: crypto.randomUUID(), entity: 'block', entityId: crypto.randomUUID(), type: 'CreateBlock', version: 1,
-      payload: { note_id: id, parent_block: null, position: 1, type: 'textarea', text, checked: false, props: {} },
-    });
-  }
+  // on a list page every top-level block is an item, so its text stays whole
+  const blocks = !text ? [] : input.type === 'archive' ? [mk('textarea', text)] : descriptionBlocks(text);
+  blocks.forEach((b, i) => ops.push({
+    id: crypto.randomUUID(), entity: 'block', entityId: crypto.randomUUID(), type: 'CreateBlock', version: 1,
+    payload: { note_id: id, parent_block: null, position: i + 1, type: b.type, text: b.text, checked: false, props: b.props },
+  }));
   await push(db, device, ops);
   return id;
 }

@@ -6,8 +6,11 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useNotesStore } from '@/stores/notes.store';
 import { useNoticeStore } from '@/stores/notice.store';
 import { noteService } from '@/services/note.service';
+import { answerMove, type MoveAnswer } from '@/services/pageMove.service';
+import { useSyncStore } from '@/stores/sync.store';
 import { ago } from '@/utils/relativeTime';
 
+const syncStore = useSyncStore();
 const auth = useAuthStore();
 const notesStore = useNotesStore();
 const notices = useNoticeStore();
@@ -24,6 +27,30 @@ async function restore(n: AppNotification) {
   if (!n.noteId) return;
   await noteService.restoreNote(n.noteId);
   notices.info(`Restored “${n.noteTitle || 'Untitled'}”`);
+}
+
+const ANSWERED: Record<MoveAnswer, string> = {
+  approved: 'The page is moving to the other project',
+  declined: 'Declined. The page stays here',
+  cancelled: 'The page can no longer be moved there, so the request was closed',
+  already_answered: 'Someone has already answered this request',
+  not_allowed: 'You can’t answer this request',
+  not_found: 'This request is no longer open',
+  offline: 'Couldn’t reach the server. Try again when you’re online',
+};
+const answering = ref(false);
+
+async function answer(n: AppNotification, approve: boolean) {
+  if (!n.moveId || answering.value) return;
+  answering.value = true;
+  try {
+    const result = await answerMove(n.moveId, approve);
+    notices.notify(ANSWERED[result], result === 'offline' ? 'warning' : 'info', 5000);
+    await refresh();
+    if (result === 'approved') void syncStore.syncNow();
+  } finally {
+    answering.value = false;
+  }
 }
 
 const open = ref(false);
@@ -78,7 +105,7 @@ onUnmounted(() => {
         <button v-if="unread" type="button" class="all-read" @click="markAllRead">Mark all read</button>
       </div>
       <p v-if="!socialOn" class="empty">Notifications are off. Turn them on in Settings → Notifications.</p>
-      <p v-else-if="!items.length" class="empty">Nothing yet. Invitations, their answers and restore requests show up here.</p>
+      <p v-else-if="!items.length" class="empty">Nothing yet. Invitations, restore requests and page moves show up here.</p>
       <ul v-else class="list">
         <li
           v-for="n in items"
@@ -97,6 +124,10 @@ onUnmounted(() => {
             <p class="line">{{ describe(n) }}</p>
             <p class="when">{{ ago(n.at) }}</p>
             <button v-if="restorable(n)" class="answer" @click="restore(n)">Restore</button>
+            <div v-if="n.kind === 'move_requested'" class="answers">
+              <button class="answer" :disabled="answering" @click.stop="answer(n, true)">Approve</button>
+              <button class="answer" :disabled="answering" @click.stop="answer(n, false)">Decline</button>
+            </div>
           </div>
         </li>
       </ul>
@@ -136,6 +167,7 @@ onUnmounted(() => {
 .body { min-inline-size: 0; }
 .line { margin: 0; font: 500 12.5px/1.5 var(--font-ui); color: var(--ink-secondary); }
 .when { margin: 2px 0 0; font: 500 11px var(--font-ui); color: var(--ink-faint); }
+.answers { display: flex; gap: 6px; }
 .answer {
   margin-block-start: 6px; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface);
   border-radius: var(--r-control); padding: 4px 10px; font: 600 11px var(--font-ui); color: var(--ink-secondary);

@@ -97,7 +97,7 @@ export function registerPageTools({ server, session, db, userId, device, canWrit
         title: z.string().trim().min(1).max(200).describe('The page title'),
         project_id: z.string().optional().describe('The project id, from list_projects. Leave out for Personal.'),
         type: z.enum(PAGE_TYPES).default('single').describe('single, planning or archive'),
-        description: z.string().max(20000).optional().describe('Text to put on the page'),
+        description: z.string().max(20000).optional().describe('Text to put on the page. On Blank and Planning pages a ```mermaid block is drawn as a diagram.'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false },
     },

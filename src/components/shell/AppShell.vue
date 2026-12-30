@@ -29,7 +29,9 @@ const emit = defineEmits<{ closeDrawer: [] }>();
   block-size: 100dvh;
   inline-size: 100%;
   overflow: hidden;
-  background: var(--surface);
+  /* an installed iPhone app draws under the status bar, whose text is always white */
+  padding-block-start: env(safe-area-inset-top);
+  background: linear-gradient(var(--status-bar) env(safe-area-inset-top), var(--surface) 0);
   color: var(--ink-body);
 }
 .sidebar-col { flex: none; display: flex; }
@@ -39,7 +41,7 @@ const emit = defineEmits<{ closeDrawer: [] }>();
 @media (max-width: 900px) {
   .sidebar-col {
     position: fixed;
-    inset-block: 0;
+    inset-block: env(safe-area-inset-top) 0;
     inset-inline-start: 0;
     z-index: 60;
     transform: translateX(-100%);

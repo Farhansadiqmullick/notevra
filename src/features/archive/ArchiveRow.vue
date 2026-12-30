@@ -16,8 +16,8 @@ import { useReadOnly } from '@/composables/useReadOnly';
 import { useUiStore } from '@/stores/ui.store';
 import type { BlockRow } from '@/core/db/schema';
 import { isPinned } from '@/services/pin.service';
-import { markdownToTasks } from '@/core/editor/pasteMarkdown';
 import { pasteIntoEmpty } from './pasteIntoEmpty';
+import { pastedItems } from './useArchiveInput';
 import AppIcon from '@/components/primitives/AppIcon.vue';
 
 const props = defineProps<{ block: BlockRow; selected?: boolean; marked?: boolean }>();
@@ -128,7 +128,7 @@ const due = () => props.block.props?.due as string | undefined;
 const tags = () => (props.block.props?.tags as string[] | undefined) ?? [];
 const pinned = computed(() => isPinned(props.block));
 
-const onPaste = (e: ClipboardEvent) => pasteIntoEmpty(e, props.block, markdownToTasks);
+const onPaste = (e: ClipboardEvent) => pasteIntoEmpty(e, props.block, pastedItems);
 </script>
 
 <template>
