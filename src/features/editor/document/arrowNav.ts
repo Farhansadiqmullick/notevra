@@ -21,8 +21,17 @@ export function caretAtEdge(field: HTMLElement, dir: ArrowDir): boolean {
     return dir === 'up' ? at === 0 : at === length;
   }
   const box = field.getBoundingClientRect();
-  const line = parseFloat(getComputedStyle(field).lineHeight) || rect.height || 20;
-  return dir === 'up' ? rect.top < box.top + line * 0.75 : rect.bottom > box.bottom - line * 0.75;
+  const css = getComputedStyle(field);
+  const line = parseFloat(css.lineHeight) || rect.height || 20;
+  return onEdgeLine(dir, rect, {
+    top: box.top + (parseFloat(css.paddingTop) || 0),
+    bottom: box.bottom - (parseFloat(css.paddingBottom) || 0),
+  }, line);
+}
+
+/** @param text the field's box without its padding, which a code block has */
+export function onEdgeLine(dir: ArrowDir, caret: { top: number; bottom: number }, text: { top: number; bottom: number }, line: number): boolean {
+  return dir === 'up' ? caret.top < text.top + line * 0.75 : caret.bottom > text.bottom - line * 0.75;
 }
 
 function placeCaret(field: HTMLElement, atEnd: boolean) {

@@ -5,7 +5,7 @@ import { slashAt } from '@/components/primitives/useSlashMenu';
 import { blockService } from '@/services/block.service';
 import { useUiStore } from '@/stores/ui.store';
 import { CLIP_FORMAT, CLIP_VERSION } from '@/core/editor/clipboard';
-import { isMarkdownLine, isMultiLine, pastedBlocks } from '@/core/editor/pasteMarkdown';
+import { isMarkdownLine, isMultiLine, markdownToBlocks } from '@/core/editor/pasteMarkdown';
 import type { BlockRow } from '@/core/db/schema';
 
 const props = defineProps<{ item: BlockRow }>();
@@ -37,7 +37,7 @@ function onPaste(e: ClipboardEvent) {
 }
 
 async function land(text: string) {
-  const envelope = { format: CLIP_FORMAT, version: CLIP_VERSION, blocks: pastedBlocks(text) };
+  const envelope = { format: CLIP_FORMAT, version: CLIP_VERSION, blocks: markdownToBlocks(text) };
   const ids = await blockService.pasteBlocks(props.item.noteId, envelope, { parentBlock: props.item.id });
   if (ids[0]) ui.setFocus(ids[0]);
 }
