@@ -231,6 +231,11 @@ export async function applyResolutions(
           break;
         }
         await ackRow(r.entity, r.id, r.ackedVersion);
+        // the page had moved while this device was away; only a project id nobody changed since is corrected
+        if (r.workspaceId) {
+          const sent = plan.op.payload.workspaceId;
+          await db.notes.where('id').equals(r.id).and((n) => n.workspaceId === sent).modify({ workspaceId: r.workspaceId });
+        }
         break;
       }
 

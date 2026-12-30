@@ -33,6 +33,7 @@ interface RawOutcome {
   id: string;
   status: string;
   version?: number;
+  workspaceId?: string;
   serverVersion?: number;
   serverPayload?: Record<string, unknown>;
   deletedAt?: number;
@@ -73,6 +74,7 @@ export class SupabaseTransport implements SyncTransport {
         entityId: op.entityId,
         type: op.type,
         version: op.version,
+        base: op.base,
         payload: toServerPayload(op.payload),
       })),
     });
@@ -96,7 +98,7 @@ export class SupabaseTransport implements SyncTransport {
   private outcome(o: RawOutcome): PushOutcome {
     switch (o.status) {
       case 'ack':
-        return { id: o.id, status: 'ack', version: o.version ?? 0 };
+        return { id: o.id, status: 'ack', version: o.version ?? 0, ...(o.workspaceId ? { workspaceId: o.workspaceId } : {}) };
       case 'conflict':
         return {
           id: o.id,

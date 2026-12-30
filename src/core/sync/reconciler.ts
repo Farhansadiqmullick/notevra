@@ -172,6 +172,7 @@ export function planBatch(pending: Pending[]): PlannedOp[] {
         type: operationType(entity, row),
         payload: contentPayload(entity, row),
         version: row.version,
+        base: row.syncedVersion,
         createdAt: (row as WorkspaceRow).updatedAt ?? Date.now(),
       },
     };
@@ -188,7 +189,7 @@ export function planBatch(pending: Pending[]): PlannedOp[] {
  */
 export type Resolution =
   /** the server has it at this version; `markAcked` recomputes `dirty` from the row's live version */
-  | { kind: 'acked'; entity: Entity; id: string; ackedVersion: number }
+  | { kind: 'acked'; entity: Entity; id: string; ackedVersion: number; workspaceId?: string }
   /** two real edits. Park it, keep the local row untouched, ask a person. */
   | { kind: 'conflict'; entity: Entity; id: string; serverVersion: number; serverPayload: Payload }
   /** someone else deleted the row we were editing. Also a question, never a silent answer. */
@@ -241,7 +242,10 @@ export function interpret(planned: PlannedOp[], outcomes: PushOutcome[]): Resolu
 
     switch (outcome.status) {
       case 'ack':
-        return { kind: 'acked', entity, id, ackedVersion: outcome.version };
+        return {
+          kind: 'acked', entity, id, ackedVersion: outcome.version,
+          ...(outcome.workspaceId ? { workspaceId: outcome.workspaceId } : {}),
+        };
 
       case 'conflict':
         /*

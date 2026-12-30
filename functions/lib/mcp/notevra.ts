@@ -18,7 +18,7 @@ export interface Project { id: string; name: string; kind: ProjectKind; role: Ro
 export interface PageSummary { id: string; title: string; type: PageType; updatedAt: string }
 export interface Page extends PageSummary { projectId: string; blocks: { id: string; type: string; text: string; checked: boolean; parent: string | null }[] }
 
-export interface Op { id: string; entity: 'workspace' | 'note' | 'block'; entityId: string; type: string; version: number; payload: Record<string, unknown> }
+export interface Op { id: string; entity: 'workspace' | 'note' | 'block'; entityId: string; type: string; version: number; base?: number; payload: Record<string, unknown> }
 interface Outcome { id: string; status: string; reason?: string }
 
 export class NotevraError extends Error {}

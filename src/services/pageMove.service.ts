@@ -5,7 +5,7 @@ import { keepPrivateCopy } from './memberTrash.service';
 
 const log = logger.scoped('pageMove');
 
-export type MoveAsk = 'sent' | 'moved' | 'already_asked' | 'not_allowed' | 'not_found' | 'offline';
+export type MoveAsk = 'sent' | 'moved' | 'waiting' | 'already_asked' | 'not_allowed' | 'not_found' | 'offline';
 export type MoveAnswer = 'approved' | 'declined' | 'cancelled' | 'already_answered' | 'not_allowed' | 'not_found' | 'offline';
 
 async function call<T>(fn: string, args: Record<string, unknown>): Promise<T | 'offline'> {
@@ -20,6 +20,11 @@ async function call<T>(fn: string, args: Record<string, unknown>): Promise<T | '
 
 export function requestMove(noteId: string, toWorkspaceId: string): Promise<MoveAsk> {
   return call<MoveAsk>('request_page_move', { n: noteId, to_ws: toWorkspaceId });
+}
+
+/** Take my open request back. False when it was already answered. */
+export function cancelMove(noteId: string): Promise<boolean | 'offline'> {
+  return call<boolean>('cancel_page_move', { n: noteId });
 }
 
 export function answerMove(moveId: string, approve: boolean): Promise<MoveAnswer> {
