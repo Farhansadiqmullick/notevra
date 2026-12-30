@@ -3,6 +3,23 @@
 Every change someone using Notevra would notice. Newest first.
 Format: [Keep a Changelog](https://keepachangelog.com); versions follow [SemVer](https://semver.org).
 
+## [1.10.0] — 2026-12-30
+
+### Added
+- **Move a page to another project.** Right-click a page → **Move to another project…**. Another admin or member of its project approves or declines from the bell, and the first answer counts. If they decline, the page stays and you get a private copy in Personal. If nobody else is there to answer, it moves at once. You can cancel your request while it waits.
+- **Put projects in your own order.** Drag a project's header in the sidebar, or press ⌥↑ / ⌥↓ (Alt+↑ / Alt+↓ on Windows) on it. The order is yours alone and follows you to your other devices.
+
+### Changed
+- Text copied from AI chats and web pages keeps its shape: headings, lists, code, tables and checkboxes become blocks instead of one Text area. More Markdown is understood too, including tables, `+` and `•` bullets, smaller headings and nested quotes.
+- Pasting several lines on an Archive page makes one item with the paste as its Content, not one item per line. Lines pasted into Content become blocks.
+- You can select the blocks in an Archive item's Content with Cmd/Ctrl+A, a mouse drag or Cmd/Ctrl-click, with the same toolbar as other pages.
+
+### Fixed
+- On iPhone, the clock and battery no longer cover the top bar.
+- Mermaid diagrams sent by a connected agent are drawn on Blank and Planning pages.
+- Pressing Cmd/Ctrl+A twice selects every block, even from a line with bold or other formatting.
+- The up and down arrows move the caret out of a code block.
+
 ## [1.9.1] — 2026-12-16
 
 ### Added
