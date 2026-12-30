@@ -1,5 +1,5 @@
 // Marking several Archive items, with the same keys, clicks and toolbar as a Single or Planning page.
-import { ref, computed, type ComputedRef, type Ref } from 'vue';
+import { ref, computed, type Ref } from 'vue';
 import { useUiStore } from '@/stores/ui.store';
 import { blockService } from '@/services/block.service';
 import { toPlainText, toHtml } from '@/core/editor/clipboard';
@@ -10,8 +10,9 @@ import type { BlockRow } from '@/core/db/schema';
 /**
  * @param root the list's scroller; rows inside it carry `.blk` and `data-block-id`
  * @param shown the rows on screen, in screen order
+ * @param inItem true for the lines of an item's Content, false for the page's own list
  */
-export function useArchiveMarks(noteId: string, root: Ref<HTMLElement | null>, shown: ComputedRef<BlockRow[]>) {
+export function useArchiveMarks(root: Ref<HTMLElement | null>, shown: Readonly<Ref<BlockRow[]>>, inItem = false) {
   const ui = useUiStore();
   const doc = { get blocks() { return shown.value; } };
   const order = computed(() => shown.value.map((b) => b.id));
@@ -40,15 +41,17 @@ export function useArchiveMarks(noteId: string, root: Ref<HTMLElement | null>, s
 
   async function duplicateSelection() {
     const ids = selectedInOrder.value;
-    if (!ids.length) return;
+    const last = shown.value.find((b) => b.id === ids[ids.length - 1]);
+    if (!last) return;
     const envelope = await blockService.copyBlocks(ids);
-    await blockService.pasteBlocks(noteId, envelope, { after: ids[ids.length - 1] });
+    await blockService.pasteBlocks(last.noteId, envelope, { after: last.id, parentBlock: last.parentBlock ?? null });
     ui.clearSelection();
   }
 
-  const { boldOn, strikeOn, canMark, markSelection } = useDocSelection(root, doc, order, selectedInOrder);
-  const { hasSelection, onRowClick, onRowContextMenu, onTouchStart, clearHold, deleteSelection } =
+  const { boldOn, strikeOn, canMark, markSelection } = useDocSelection(root, doc, order, selectedInOrder, !inItem);
+  const { onRowClick, onRowContextMenu, onTouchStart, clearHold, deleteSelection } =
     useBlockSelect(doc, order, selectedInOrder, copySelection);
+  const hasSelection = computed(() => selectedInOrder.value.length > 0);
 
   return {
     hasSelection, copied, boldOn, strikeOn, canMark,

@@ -4,7 +4,7 @@ import { useUiStore } from '@/stores/ui.store';
 import { useReadOnly } from '@/composables/useReadOnly';
 import { blockService } from '@/services/block.service';
 import {
-  toPlainText, toHtml, envelopeFromHtml, parseEnvelope, fromPlainText, CLIP_FORMAT, CLIP_VERSION, type ClipEnvelope,
+  toPlainText, toHtml, envelopeFromHtml, parseEnvelope, CLIP_FORMAT, CLIP_VERSION, type ClipBlock, type ClipEnvelope,
 } from '@/core/editor/clipboard';
 import { pastedBlocks, isMultiLine, isMarkdownLine } from '@/core/editor/pasteMarkdown';
 import { logger } from '@/core/logging/logger';
@@ -121,12 +121,13 @@ export function useDocClipboard(
       const line = !into && text && isMultiLine(text) ? lineWithText(target) : undefined;
       if (!into && !line) return; // foreign text into a block → plain paste
       e.preventDefault(); // before any await, or the browser has already pasted
-      return into ? pasteMarkdownInto(into, text!) : pasteBelow(line!, text!);
+      const blocks = pastedBlocks(text!, plain ? undefined : html);
+      return into ? pasteMarkdownInto(into, blocks) : pasteBelow(line!, blocks);
     }
 
-    const area = text && isMultiLine(text) ? pastedBlocks(text) : [];
-    const blocks = area.length === 1 && area[0]!.type === 'textarea' ? area : fromPlainText(text ?? '');
-    const payload = envelope ?? { format: CLIP_FORMAT, version: CLIP_VERSION, blocks };
+    const payload = envelope ?? {
+      format: CLIP_FORMAT, version: CLIP_VERSION, blocks: pastedBlocks(text ?? '', plain ? undefined : html),
+    };
     if (!payload.blocks.length) return;
     e.preventDefault();
 
@@ -267,14 +268,13 @@ export function useDocClipboard(
   }
 
   // several lines pasted into a line that already has words go below it, not into it
-  async function pasteBelow(line: BlockRow, text: string) {
-    const ids = await blockService.pasteBlocks(props.noteId, { format: CLIP_FORMAT, version: CLIP_VERSION, blocks: pastedBlocks(text) }, { after: line.id });
+  async function pasteBelow(line: BlockRow, blocks: ClipBlock[]) {
+    const ids = await blockService.pasteBlocks(props.noteId, { format: CLIP_FORMAT, version: CLIP_VERSION, blocks }, { after: line.id });
     ui.clearSelection();
     if (ids[0]) ui.setFocus(ids[0]);
   }
 
-  async function pasteMarkdownInto(into: BlockRow, text: string) {
-    const blocks = pastedBlocks(text);
+  async function pasteMarkdownInto(into: BlockRow, blocks: ClipBlock[]) {
     const ids = await blockService.pasteBlocks(props.noteId, { format: CLIP_FORMAT, version: CLIP_VERSION, blocks }, { after: into.id });
     // deleted rather than reused: its own debounced save could still land and wipe the first pasted line
     await blockService.deleteBlock(into.id);

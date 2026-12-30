@@ -48,7 +48,7 @@ const scroller = ref<HTMLElement | null>(null);
 useScrollMemory(props.noteId, scroller, !ui.revealBlockId);
 
 const shown = computed(() => (props.filter === 'open' ? [...props.visibleItems, ...props.doneItems] : props.visibleItems));
-const marks = useArchiveMarks(props.noteId, scroller, shown);
+const marks = useArchiveMarks(scroller, shown);
 
 /** Brings a row into view; the row may not be drawn yet when its list has just loaded. */
 async function scrollToItem(id: string, focus = false) {

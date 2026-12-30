@@ -119,6 +119,8 @@ export function useBlockSelect(
 
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape' && hasSelection.value) ui.clearSelection();
+    // an Archive page has two lists (items, and an item's Content); only the one holding the marks acts
+    if (!selectedInOrder.value.length) return;
     // Delete/Backspace on marked blocks removes them at once; Undo is on the bar that follows
     if ((e.key === 'Delete' || e.key === 'Backspace') && hasSelection.value) {
       const t = e.target as HTMLElement | null;

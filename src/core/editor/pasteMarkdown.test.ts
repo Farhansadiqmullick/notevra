@@ -67,6 +67,26 @@ describe('markdownToBlocks', () => {
     expect(shape('-x\n1.5 litres\n#tag').map((b) => b.type)).toEqual(['paragraph', 'paragraph', 'paragraph']);
   });
 
+  it('reads + and • bullets, small headings, *** / ___ dividers, nested quotes and numbered tasks', () => {
+    expect(shape('+ a\n• b')[0]!.props.items).toEqual(['a', 'b']);
+    expect(shape('#### Notes').map((b) => [b.type, b.text])).toEqual([['heading', 'Notes']]);
+    expect(shape('***\n___').map((b) => b.type)).toEqual(['divider', 'divider']);
+    expect(shape('> > deep').map((b) => [b.type, b.text])).toEqual([['quote', 'deep']]);
+    expect(shape('1. [x] ship').map((b) => [b.type, b.text, b.checked])).toEqual([['task', 'ship', 1]]);
+  });
+
+  it('reads a table with its header line, and pads short rows', () => {
+    expect(shape('| Key | Use |\n|:---|---:|\n| `a\\|b` | pipe |\n| only |\n\nafter')).toEqual([
+      { type: 'table', text: '', checked: 0, props: { headers: ['Key', 'Use'], rows: [['`a|b`', 'pipe'], ['only', '']] } },
+      { type: 'paragraph', text: 'after', checked: 0, props: {} },
+    ]);
+  });
+
+  it('keeps a ``` inside a longer fence, and drops the indent a list gave a fence', () => {
+    expect(shape('````md\n```js\nx\n```\n````').map((b) => b.props.code)).toEqual(['```js\nx\n```']);
+    expect(shape('- step\n  ```sh title="run"\n  npm ci\n    --silent\n  ```')[1]!.props).toMatchObject({ language: 'sh', code: 'npm ci\n  --silent' });
+  });
+
   it('reads Windows line endings', () => {
     expect(shape('- a\r\n- b')[0]!.props.items).toEqual(['a', 'b']);
   });

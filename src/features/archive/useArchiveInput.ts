@@ -3,7 +3,7 @@ import { nextTick, onMounted, onUnmounted } from 'vue';
 import { blockService } from '@/services/block.service';
 import { useUiStore } from '@/stores/ui.store';
 import { CLIP_FORMAT, CLIP_VERSION, envelopeFromHtml, type ClipBlock } from '@/core/editor/clipboard';
-import { isMultiLine, markdownToBlocks, markdownToTasks } from '@/core/editor/pasteMarkdown';
+import { isMultiLine, markdownToTasks, splitPaste } from '@/core/editor/pasteMarkdown';
 
 const untitledItem = (children: ClipBlock[]): ClipBlock => ({ type: 'task', text: 'Untitled item', checked: 0, props: {}, children });
 
@@ -14,7 +14,7 @@ export function pastedItems(text: string, html?: string): ClipBlock[] {
     return envelope.blocks.every((b) => b.type === 'task') ? envelope.blocks : [untitledItem(envelope.blocks)];
   }
   if (!isMultiLine(text)) return markdownToTasks(text);
-  return [untitledItem(markdownToBlocks(text))];
+  return [untitledItem(splitPaste(text, html))];
 }
 
 /**

@@ -15,6 +15,7 @@ import DetailProps from './DetailPane/DetailProps.vue';
 import { useUiStore } from '@/stores/ui.store';
 import { useReadOnly } from '@/composables/useReadOnly';
 import SubtaskRow from '@/features/editor/blocks/SubtaskRow.vue';
+import SelectionToolbar from '@/features/editor/document/SelectionToolbar.vue';
 import EditableText from '@/components/primitives/EditableText.vue';
 import { debounce } from '@/utils/debounce';
 
@@ -85,7 +86,7 @@ const saveTitle = debounce((text: string) => {
 
 const readOnly = useReadOnly();
 
-const { root, onContentPaste } = useDetailContent(children);
+const { root, content, marks, onContentPaste } = useDetailContent(children);
 </script>
 
 <template>
@@ -112,9 +113,19 @@ const { root, onContentPaste } = useDetailContent(children);
       <!-- The writing space: real editable content for this item, not a read-only echo.
            Every line is a child block, so it saves and syncs like any other block. Plain text is
            the default and a checkbox is a choice — hence two buttons, with the free line first. -->
-      <div class="content" @paste="onContentPaste">
+      <div ref="content" class="content" @paste="onContentPaste">
         <div class="detlabel">CONTENT</div>
-        <SubtaskRow v-for="c in children" :key="c.id" :block="c" />
+        <div
+          v-for="c in children"
+          :key="c.id"
+          class="blk line"
+          :class="{ marked: ui.selectedBlockIds.includes(c.id) }"
+          :data-block-id="c.id"
+          @click="marks.onRowClick(c, $event)"
+          @contextmenu="marks.onRowContextMenu(c, $event)"
+        >
+          <SubtaskRow :block="c" />
+        </div>
         <ContentStarter v-if="!children.length && !readOnly" :key="block.id" :item="block" />
         <div v-if="!readOnly" class="addrow">
           <button class="addnote" @click="addNote">+ Write a line</button>
@@ -122,6 +133,20 @@ const { root, onContentPaste } = useDetailContent(children);
         </div>
       </div>
     </div>
+
+    <SelectionToolbar
+      v-if="marks.hasSelection.value"
+      :count="ui.selectedBlockIds.length"
+      :copied="marks.copied.value"
+      :can-mark="marks.canMark.value"
+      :bold-on="marks.boldOn.value"
+      :strike-on="marks.strikeOn.value"
+      @copy="marks.copySelection"
+      @duplicate="marks.duplicateSelection"
+      @mark="marks.markSelection"
+      @remove="marks.deleteSelection"
+      @done="ui.clearSelection()"
+    />
   </section>
 
   <!--
@@ -168,6 +193,10 @@ const { root, onContentPaste } = useDetailContent(children);
 
 /* the writing space */
 .content { margin-bottom: 12px; }
+.content.drag-selecting { user-select: none; }
+.line { border-radius: var(--r-row); }
+/* the same wash and edge as a marked block on a Single page */
+.line.marked { background: color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .addrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .addnote { border: 1px dashed var(--border-strong); background: none; cursor: pointer; border-radius: var(--r-control); padding: 7px 12px; font: 500 12px var(--font-ui); color: var(--ink-ghost); margin-top: 6px; }
 .addnote:hover { border-color: var(--accent); color: var(--accent-deep); }
