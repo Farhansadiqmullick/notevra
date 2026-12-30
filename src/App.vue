@@ -33,6 +33,8 @@ import TitlePromptDialog from '@/features/dialogs/TitlePromptDialog.vue';
 import NoteContextMenu from '@/features/dialogs/NoteContextMenu.vue';
 import MoveToProjectDialog from '@/features/dialogs/MoveToProjectDialog.vue';
 import { usePageMove } from '@/app/usePageMove';
+import { applyOrder } from '@/core/projectOrder';
+import { useProjectOrderStore } from '@/stores/projectOrder.store';
 import ArchivedNotesDialog from '@/features/dialogs/ArchivedNotesDialog.vue';
 import InvitationPrompt from '@/features/dialogs/InvitationPrompt.vue';
 import CommandPalette from '@/features/palette/CommandPalette.vue';
@@ -50,6 +52,7 @@ import ConflictBar from '@/app/ConflictBar.vue';
 
 const { isMobile } = useBreakpoint();
 const notesStore = useNotesStore();
+const projectOrder = useProjectOrderStore();
 const syncStore = useSyncStore();
 const ui = useUiStore();
 const auth = useAuthStore();
@@ -76,7 +79,7 @@ const collapsed = ref<Set<string>>(new Set());
 // the Temp note is reached from its row at the top, so it is not listed twice
 const tempNoteId = computed(() => notesStore.notes.find(isTempNote)?.id ?? null);
 const groups = computed(() =>
-  notesStore.groups.map((g) => ({
+  applyOrder(notesStore.groups, projectOrder.ids).map((g) => ({
     ...g,
     notes: g.notes.filter((n) => n.id !== tempNoteId.value),
     collapsed: collapsed.value.has(g.id),
@@ -177,6 +180,7 @@ useSignIntoLibrary();
         :archive-count="notesStore.archiveCounts.archived"
         @select-note="selectNote"
         @toggle-group="toggleGroup"
+        @reorder-projects="projectOrder.setOrder"
         @new-page-in="openNewPage($event)"
         @new-project="createProject"
         @rename-group="workspaceService.renameProject($event.id, $event.name)"
