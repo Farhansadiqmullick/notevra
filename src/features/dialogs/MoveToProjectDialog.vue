@@ -5,11 +5,12 @@ import { useNotesStore } from '@/stores/notes.store';
 import BaseButton from '@/components/primitives/BaseButton.vue';
 import AppIcon from '@/components/primitives/AppIcon.vue';
 
-defineProps<{ noteTitle: string }>();
+// `targets`: the page is in a shared project, so this asks for a move instead of making one
+const props = defineProps<{ noteTitle: string; targets?: { id: string; name: string }[] }>();
 const emit = defineEmits<{ move: [target: { id: string } | { name: string }]; close: [] }>();
 
 const notesStore = useNotesStore();
-const projects = computed(() => notesStore.targetWorkspaces.filter((ws) => ws.kind !== 'personal'));
+const projects = computed(() => props.targets ?? notesStore.targetWorkspaces.filter((ws) => ws.kind !== 'personal'));
 
 const creating = ref(projects.value.length === 0);
 const picked = ref(projects.value[0]?.id ?? '');
@@ -38,8 +39,9 @@ onMounted(() => { if (creating.value) nameField.value?.focus(); });
     <div class="dialog" role="dialog" aria-modal="true" aria-label="Move page to a project">
       <header class="head">
         <div>
-          <h2>Share “{{ noteTitle }}”</h2>
-          <p>It is in your Personal space, which stays private. Move it to a project, then share the project.</p>
+          <h2>{{ targets ? 'Move' : 'Share' }} “{{ noteTitle }}”</h2>
+          <p v-if="targets">Another admin or member of this project has to approve. If they decline, the page stays and you get a private copy.</p>
+          <p v-else>It is in your Personal space, which stays private. Move it to a project, then share the project.</p>
         </div>
         <button class="x" aria-label="Close" @click="emit('close')"><AppIcon name="close" /></button>
       </header>
@@ -50,7 +52,7 @@ onMounted(() => { if (creating.value) nameField.value?.focus(); });
           <select v-model="picked" class="pick" :disabled="busy">
             <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
-          <button type="button" class="new" :disabled="busy" @click="startNew">+ New project</button>
+          <button v-if="!targets" type="button" class="new" :disabled="busy" @click="startNew">+ New project</button>
         </div>
         <div v-else class="row">
           <input
@@ -66,12 +68,13 @@ onMounted(() => { if (creating.value) nameField.value?.focus(); });
             Pick existing
           </button>
         </div>
-        <p class="hint">Everyone you share the project with will be able to open this page.</p>
+        <p v-if="targets" class="hint">After the move, only people in the new project can open this page.</p>
+        <p v-else class="hint">Everyone you share the project with will be able to open this page.</p>
       </div>
 
       <footer class="foot">
         <BaseButton variant="ghost" @click="emit('close')">Cancel</BaseButton>
-        <BaseButton variant="primary" :disabled="!ready || busy" @click="submit">Move page</BaseButton>
+        <BaseButton variant="primary" :disabled="!ready || busy" @click="submit">{{ targets ? 'Ask to move' : 'Move page' }}</BaseButton>
       </footer>
     </div>
   </div>

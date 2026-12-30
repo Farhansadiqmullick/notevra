@@ -7,8 +7,8 @@
  */
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 
-const props = defineProps<{ id: string; title: string; archived?: boolean; shared?: boolean; viewOnly?: boolean; pinned?: boolean; x: number; y: number }>();
-const emit = defineEmits<{ open: []; togglePin: []; archive: []; unarchive: []; delete: []; close: [] }>();
+const props = defineProps<{ id: string; title: string; archived?: boolean; shared?: boolean; viewOnly?: boolean; pinned?: boolean; canMove?: boolean; x: number; y: number }>();
+const emit = defineEmits<{ open: []; togglePin: []; move: []; archive: []; unarchive: []; delete: []; close: [] }>();
 
 const confirming = ref(false);
 
@@ -47,6 +47,7 @@ const short = computed(() => (props.title.length > 28 ? props.title.slice(0, 27)
     <button class="mi" role="menuitem" @click="emit('open')">Open</button>
     <!-- members too: pinning only orders the sidebar; an archived page isn't in it -->
     <button v-if="!archived && !viewOnly" class="mi" role="menuitem" @click="emit('togglePin')">{{ pinned ? 'Unpin' : '📌 Pin to top' }}</button>
+    <button v-if="canMove" class="mi" role="menuitem" @click="emit('move')">Move to another project…</button>
 
     <!-- shared (group) workspace: the group owns these pages, so no archive/delete here -->
     <template v-if="shared">

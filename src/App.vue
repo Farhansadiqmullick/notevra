@@ -31,6 +31,8 @@ import ShareDialog from '@/features/dialogs/ShareDialog.vue';
 import NewPageDialog from '@/features/dialogs/NewPageDialog.vue';
 import TitlePromptDialog from '@/features/dialogs/TitlePromptDialog.vue';
 import NoteContextMenu from '@/features/dialogs/NoteContextMenu.vue';
+import MoveToProjectDialog from '@/features/dialogs/MoveToProjectDialog.vue';
+import { usePageMove } from '@/app/usePageMove';
 import ArchivedNotesDialog from '@/features/dialogs/ArchivedNotesDialog.vue';
 import InvitationPrompt from '@/features/dialogs/InvitationPrompt.vue';
 import CommandPalette from '@/features/palette/CommandPalette.vue';
@@ -133,6 +135,7 @@ const { projectMenu, sharingProject, renameFromMenu, inviteFromMenu, deleteFromM
 
 // note context menu (right-click / long-press) + Archive dialog
 const { noteMenu, menuNote, menuShared, menuArchive, menuUnarchive, menuDelete, menuTogglePin, fallbackAfterRemove } = usePageMenu();
+const { moving, moveTargets, canMove, openMove, askMove } = usePageMove(noteMenu, menuNote);
 const { quickDeletePage, quickDeleteProject, showArchive, archiveTab, openArchive, openArchivedNote, openTrashedNote } =
   useArchiveActions(fallbackAfterRemove);
 
@@ -303,11 +306,20 @@ useSignIntoLibrary();
       :x="noteMenu.x"
       :y="noteMenu.y"
       @open="selectNote(noteMenu!.id); noteMenu = null"
+      :can-move="canMove"
       @toggle-pin="menuTogglePin"
+      @move="openMove"
       @archive="menuArchive"
       @unarchive="menuUnarchive"
       @delete="menuDelete"
       @close="noteMenu = null"
+    />
+    <MoveToProjectDialog
+      v-if="moving"
+      :note-title="moving.title"
+      :targets="moveTargets"
+      @move="askMove"
+      @close="moving = null"
     />
     <ArchivedNotesDialog
       v-if="showArchive"

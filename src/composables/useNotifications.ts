@@ -2,12 +2,16 @@
 import { computed, ref, watch } from 'vue';
 import { isAuthConfigured, supabase } from '@/core/auth/supabase';
 import { useAuthStore } from '@/stores/auth.store';
+import { useNoticeStore } from '@/stores/notice.store';
+import { copyDeclinedPage } from '@/services/pageMove.service';
 import { logger } from '@/core/logging/logger';
 import { useNotificationPrefs } from './useNotificationPrefs';
 
 const log = logger.scoped('notifications');
 
-export type NotificationKind = 'invite_received' | 'invite_accepted' | 'invite_declined' | 'restore_requested';
+export type NotificationKind =
+  | 'invite_received' | 'invite_accepted' | 'invite_declined' | 'restore_requested'
+  | 'move_requested' | 'move_approved' | 'move_declined';
 
 export interface AppNotification {
   id: string;
@@ -17,6 +21,9 @@ export interface AppNotification {
   workspaceName: string;
   noteId: string | null;
   noteTitle: string;
+  moveId: string | null;
+  toWorkspaceName: string;
+  copyClaimed: boolean;
   at: number;
   read: boolean;
 }
@@ -34,6 +41,11 @@ export function describe(n: AppNotification): string {
   if (n.kind === 'invite_received') return `${n.actorName} invited you to ${project}`;
   if (n.kind === 'invite_accepted') return `${n.actorName} accepted your invitation to ${project}`;
   if (n.kind === 'restore_requested') return `${n.actorName} asks you to restore “${n.noteTitle || 'Untitled'}” in ${project}`;
+  const page = `“${n.noteTitle || 'Untitled'}”`;
+  const target = n.toWorkspaceName || 'another project';
+  if (n.kind === 'move_requested') return `${n.actorName} asks to move ${page} from ${project} to ${target}`;
+  if (n.kind === 'move_approved') return `${n.actorName} approved moving ${page} to ${target}`;
+  if (n.kind === 'move_declined') return `${n.actorName} declined moving ${page} to ${target}. You get a private copy in Personal`;
   return `${n.actorName} declined your invitation to ${project}`;
 }
 
@@ -54,9 +66,24 @@ async function refresh(): Promise<void> {
     workspaceName: (r.workspace_name as string) ?? '',
     noteId: (r.note_id as string | null) ?? null,
     noteTitle: (r.note_title as string) ?? '',
+    moveId: (r.move_id as string | null) ?? null,
+    toWorkspaceName: (r.to_workspace_name as string) ?? '',
+    copyClaimed: r.copy_claimed_at != null,
     at: Date.parse(r.created_at as string),
     read: r.read_at != null,
   }));
+  void copyDeclined();
+}
+
+// a page whose move was declined stays where it is, and the asker gets a private copy
+async function copyDeclined(): Promise<void> {
+  for (const n of items.value) {
+    if (n.kind !== 'move_declined' || n.copyClaimed || !n.noteId) continue;
+    n.copyClaimed = true;
+    if (await copyDeclinedPage(n.id, n.noteId)) {
+      useNoticeStore().info(`Saved a private copy of “${n.noteTitle || 'Untitled'}” in Personal`);
+    }
+  }
 }
 
 async function markAllRead(): Promise<void> {
