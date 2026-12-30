@@ -120,7 +120,7 @@ function keep() {
 
 /* phones: a bottom sheet, one column, the buttons stay in reach */
 @media (max-width: 900px) {
-  .scrim { padding: 12px; align-items: end; }
+  .scrim { padding: calc(12px + env(safe-area-inset-top)) 12px 12px; align-items: end; }
   .dialog { max-block-size: min(92vh, 100%); }
   .head { padding: 20px 18px 16px; }
   .head h2 { font-size: 18px; }

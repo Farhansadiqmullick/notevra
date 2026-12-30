@@ -351,7 +351,7 @@ watch(
 .spacer { flex: 1; }
 
 @media (max-width: 900px) {
-  .scrim { padding: 12px; align-items: end; }
+  .scrim { padding: calc(12px + env(safe-area-inset-top)) 12px 12px; align-items: end; }
   .head { padding: 20px 18px 4px; }
   .head h2 { font-size: 17px; }
   .body { padding: 16px 18px 4px; }

@@ -131,7 +131,7 @@ const create = () => emit('create', selected.value === 'blank' ? 'single' : sele
  * instead of sharing a 390px line with a sentence.
  */
 @media (max-width: 900px) {
-  .scrim { padding: 12px; align-items: end; } /* bottom-anchored: a sheet, within reach */
+  .scrim { padding: calc(12px + env(safe-area-inset-top)) 12px 12px; align-items: end; } /* bottom-anchored: a sheet, within reach */
   .dialog { max-block-size: min(92vh, 100%); }
 
   .head { padding: 20px 18px 16px; }

@@ -144,6 +144,6 @@ onUnmounted(() => {
 
 @media (max-width: 900px) { .lbl { display: none; } }
 @media (max-width: 720px) {
-  .menu { position: fixed; inset-inline: 8px; inset-block-start: 56px; inline-size: auto; }
+  .menu { position: fixed; inset-inline: 8px; inset-block-start: calc(56px + env(safe-area-inset-top)); inline-size: auto; }
 }
 </style>
