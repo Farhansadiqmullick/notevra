@@ -2,14 +2,19 @@
 import { nextTick, onMounted, onUnmounted } from 'vue';
 import { blockService } from '@/services/block.service';
 import { useUiStore } from '@/stores/ui.store';
-import { CLIP_FORMAT, CLIP_VERSION, envelopeFromHtml, toPlainText, type ClipBlock } from '@/core/editor/clipboard';
-import { markdownToTasks } from '@/core/editor/pasteMarkdown';
+import { CLIP_FORMAT, CLIP_VERSION, envelopeFromHtml, type ClipBlock } from '@/core/editor/clipboard';
+import { isMultiLine, markdownToBlocks, markdownToTasks } from '@/core/editor/pasteMarkdown';
 
-// every top-level block is drawn as an item row, so a paste becomes tasks; Notevra's own tasks keep their subtasks
+const untitledItem = (children: ClipBlock[]): ClipBlock => ({ type: 'task', text: 'Untitled item', checked: 0, props: {}, children });
+
+// one line is one item; anything longer is one item holding the paste as its Content. Copied Notevra tasks stay tasks
 export function pastedItems(text: string, html?: string): ClipBlock[] {
   const envelope = html ? envelopeFromHtml(html) : null;
-  if (envelope?.blocks.length && envelope.blocks.every((b) => b.type === 'task')) return envelope.blocks;
-  return markdownToTasks(envelope ? toPlainText(envelope.blocks) : text);
+  if (envelope?.blocks.length) {
+    return envelope.blocks.every((b) => b.type === 'task') ? envelope.blocks : [untitledItem(envelope.blocks)];
+  }
+  if (!isMultiLine(text)) return markdownToTasks(text);
+  return [untitledItem(markdownToBlocks(text))];
 }
 
 /**

@@ -12,13 +12,14 @@ describe('pastedItems', () => {
     expect(pastedItems('Call the printer').map((b) => [b.type, b.text])).toEqual([['task', 'Call the printer']]);
   });
 
-  it('several lines or a list become one item each', () => {
-    const items = pastedItems('- Draft post\n- [x] Pick image\n\nSchedule it');
-    expect(items.map((b) => [b.type, b.text, b.checked])).toEqual([
-      ['task', 'Draft post', 0],
-      ['task', 'Pick image', 1],
-      ['task', 'Schedule it', 0],
-    ]);
+  it('several lines become one "Untitled item" with the paste as its Content', () => {
+    const items = pastedItems('# Setup\nInstall **first**\n```sh\nnpm ci\n```\n- [x] Pick image');
+    expect(items.map((b) => [b.type, b.text, b.checked])).toEqual([['task', 'Untitled item', 0]]);
+    expect(items[0]!.children.map((b) => b.type)).toEqual(['heading', 'paragraph', 'code', 'task']);
+  });
+
+  it('one list line drops its marker', () => {
+    expect(pastedItems('- [x] Pick image').map((b) => [b.text, b.checked])).toEqual([['Pick image', 1]]);
   });
 
   it('Notevra tasks keep their subtasks and done state', () => {
@@ -27,12 +28,11 @@ describe('pastedItems', () => {
     expect(items).toEqual(copied);
   });
 
-  it('other Notevra blocks become plain items, since every row on this page is an item', () => {
+  it('other Notevra blocks land unchanged inside one item', () => {
     const copied = [block('heading', 'Plan'), block('paragraph', 'First the draft')];
-    expect(pastedItems('Plan\nFirst the draft', html(copied)).map((b) => [b.type, b.text])).toEqual([
-      ['task', 'Plan'],
-      ['task', 'First the draft'],
-    ]);
+    const items = pastedItems('Plan\nFirst the draft', html(copied));
+    expect(items.map((b) => b.text)).toEqual(['Untitled item']);
+    expect(items[0]!.children).toEqual(copied);
   });
 
   it('nothing to place (an image, or blank text) makes no item', () => {
